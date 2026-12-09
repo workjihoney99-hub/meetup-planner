@@ -9,7 +9,15 @@ export interface Meeting {
   dates: string[];
   timezone: string;
   createdAt: string;
+  /** 방장(모임 만든 사람) 확인용 해시. 브라우저로 보내지 않는다 */
+  hostSecretHash: string | null;
+  /** 방장이 확정한 날짜 */
+  finalDate: string | null;
+  /** 방장이 확정한 지역 이름 (hotspots.ts의 name) */
+  finalSpot: string | null;
 }
+
+export type PublicMeeting = Omit<Meeting, "hostSecretHash">;
 
 export interface Participant {
   id: string;
@@ -64,9 +72,11 @@ export interface HotspotRecommendation {
 }
 
 export interface MeetingView {
-  meeting: Meeting;
+  meeting: PublicMeeting;
   participants: PublicParticipant[];
   midpoint: { lat: number; lng: number } | null;
   /** 출발지가 2명 이상일 때, 모두에게 공평한 핫플 지역 */
   hotspots: HotspotRecommendation[];
+  /** 확정된 지역의 정보 (추천 3곳에 없어도 채워준다) */
+  finalSpotInfo: HotspotRecommendation | null;
 }

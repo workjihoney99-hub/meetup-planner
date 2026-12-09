@@ -5,6 +5,7 @@ import type { Availability, LocationSource, Meeting, Participant, ParticipantLoc
 export interface Store {
   createMeeting(m: Meeting): Promise<void>;
   getMeeting(id: string): Promise<Meeting | null>;
+  updateMeetingFinal(id: string, final: { finalDate: string | null; finalSpot: string | null }): Promise<void>;
   listParticipants(meetingId: string): Promise<Participant[]>;
   getParticipant(id: string): Promise<Participant | null>;
   createParticipant(p: Participant): Promise<void>;
@@ -34,6 +35,10 @@ function mem(): MemoryData {
 export const memoryStore: Store = {
   async createMeeting(m) { mem().meetings.set(m.id, { ...m }); },
   async getMeeting(id) { return mem().meetings.get(id) ?? null; },
+  async updateMeetingFinal(id, final) {
+    const m = mem().meetings.get(id);
+    if (m) Object.assign(m, final);
+  },
   async listParticipants(meetingId) {
     return [...mem().participants.values()].filter((p) => p.meetingId === meetingId)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -85,6 +90,9 @@ type Row = Record<string, unknown>;
 const toMeeting = (r: Row): Meeting => ({
   id: r.id as string, title: r.title as string, month: r.month as string, dates: r.dates as string[],
   timezone: r.timezone as string, createdAt: r.created_at as string,
+  hostSecretHash: (r.host_secret_hash as string | null) ?? null,
+  finalDate: (r.final_date as string | null) ?? null,
+  finalSpot: (r.final_spot as string | null) ?? null,
 });
 const toParticipant = (r: Row): Participant => ({
   id: r.id as string, meetingId: r.meeting_id as string, name: r.name as string,
@@ -100,11 +108,15 @@ export function supabaseStore(db: SupabaseClient): Store {
     async createMeeting(m) {
       check(await db.from("meetings").insert({
         id: m.id, title: m.title, month: m.month, dates: m.dates, timezone: m.timezone, created_at: m.createdAt,
+        host_secret_hash: m.hostSecretHash, final_date: m.finalDate, final_spot: m.finalSpot,
       }));
     },
     async getMeeting(id) {
       const r = check(await db.from("meetings").select("*").eq("id", id).maybeSingle());
       return r ? toMeeting(r) : null;
+    },
+    async updateMeetingFinal(id, final) {
+      check(await db.from("meetings").update({ final_date: final.finalDate, final_spot: final.finalSpot }).eq("id", id));
     },
     async listParticipants(meetingId) {
       return (check(await db.from("participants").select("*").eq("meeting_id", meetingId).order("created_at")) ?? []).map(toParticipant);

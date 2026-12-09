@@ -9,7 +9,8 @@
 - 이름만으로 참여 (선택: 숫자 4자리 비밀번호로 내 응답 보호)
 - 날짜 탭: 그 달 달력에서 되는 날짜 선택, 요일 머리를 누르면 그 요일 전체 선택 / "모두의 날짜" 히트맵
 - 장소 탭: 내 위치(GPS) · 지도에 핀 찍기 · 동네/역 검색으로 출발지 등록, 중간지점과 추천 지역 표시
-- 결과 탭: 추천 날짜 Top 3, 가장 먼 사람의 거리가 짧은 번화가 3곳(`src/lib/hotspots.ts`), 지역별 맛집·카페(카카오 장소 검색)
+- 결과 탭: 최종 날짜 1개 + 지역 1개. 모임을 만든 사람(방장, 그 기기에 키 저장)이 후보 중에서 확정하고, 확정 전에는 현재 1위를 임시로 보여줌
+- 추천 지역: 가장 먼 사람의 거리가 짧은 번화가 3곳(`src/lib/hotspots.ts`), 지역별 맛집·카페·술집·놀거리와 주소·전화·사진/리뷰 링크·길찾기
 - 카카오톡 공유 (키가 없으면 휴대폰 기본 공유/링크 복사로 대체)
 - 개인정보: 좌표는 약 100m 단위로 뭉개서 저장, 다른 사람에게는 약 1km 단위 + 동네 이름만 공개
 
@@ -37,7 +38,7 @@ npm run build
 ## 실제 배포 준비
 
 1. **Supabase**: 새 프로젝트 → SQL Editor에서 [`supabase/schema.sql`](supabase/schema.sql) 실행
-   (처음 버전의 스키마를 이미 실행했다면 [`supabase/migrations/002_month_mode.sql`](supabase/migrations/002_month_mode.sql)만 실행) →
+   (예전 스키마를 이미 실행했다면 `supabase/migrations/`의 아직 안 한 파일만 번호 순서대로 실행) →
    Project Settings > API에서 `URL`과 `service_role` 키를 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`에 넣기.
    service_role 키는 서버에서만 쓰이고 브라우저로 나가지 않아요.
 2. **카카오 디벨로퍼스**: 애플리케이션 추가 → JavaScript 키를 `NEXT_PUBLIC_KAKAO_JS_KEY`에 →

@@ -14,17 +14,19 @@ export class HttpError extends Error {
 const meetingId = customAlphabet("23456789abcdefghijkmnpqrstuvwxyz", 10);
 const MAX_NAME = 20;
 
-export async function createMeeting(input: unknown): Promise<Meeting> {
+export async function createMeeting(input: unknown): Promise<{ meeting: Meeting; hostKey: string }> {
   const b = (input ?? {}) as Record<string, unknown>;
   const title = typeof b.title === "string" ? b.title.trim() : "";
   if (!title || title.length > 50) throw new HttpError(400, "모임 이름은 1~50자로 입력해주세요.");
   if (!isValidMonth(b.month)) throw new HttpError(400, "만날 달을 골라주세요.");
+  const hostKey = newSecret();
   const m: Meeting = {
     id: meetingId(), title, month: b.month, dates: monthDates(b.month),
     timezone: "Asia/Seoul", createdAt: new Date().toISOString(),
+    hostSecretHash: hashSecret(hostKey), finalDate: null, finalSpot: null,
   };
   await getStore().createMeeting(m);
-  return m;
+  return { meeting: m, hostKey };
 }
 
 export async function getMeetingView(id: string): Promise<MeetingView> {
@@ -37,8 +39,12 @@ export async function getMeetingView(id: string): Promise<MeetingView> {
   const slotsBy = new Map<string, string[]>();
   for (const a of avail) slotsBy.set(a.participantId, [...(slotsBy.get(a.participantId) ?? []), a.slot]);
   const locBy = new Map(locs.map((l) => [l.participantId, l]));
+  const { hostSecretHash: _hidden, ...publicMeeting } = meeting;
+  void _hidden;
+  const spot = meeting.finalSpot ? HOTSPOTS.find((h) => h.name === meeting.finalSpot) : undefined;
   return {
-    meeting,
+    meeting: publicMeeting,
+    finalSpotInfo: spot ? (locs.length > 0 ? recommendHotspots(locs, [spot], 1)[0] : { ...spot, maxKm: 0, avgKm: 0 }) : null,
     participants: participants.map((p) => {
       const l = locBy.get(p.id);
       return {
@@ -117,6 +123,27 @@ export async function saveLocation(meetingId: string, participantId: string, inp
     lng: roundCoord(b.lng as number, 3),
     areaLabel, source, updatedAt: new Date().toISOString(),
   });
+}
+
+/** 방장이 날짜·지역을 확정하거나 취소한다. 보낸 항목만 바뀐다 (null = 취소) */
+export async function setFinal(meetingId: string, input: unknown) {
+  const b = (input ?? {}) as Record<string, unknown>;
+  const store = getStore();
+  const meeting = await store.getMeeting(meetingId);
+  if (!meeting) throw new HttpError(404, "모임을 찾을 수 없어요.");
+  if (!meeting.hostSecretHash || !secretMatches(b.hostKey, meeting.hostSecretHash)) {
+    throw new HttpError(403, "모임을 만든 사람만 확정할 수 있어요.");
+  }
+  let { finalDate, finalSpot } = meeting;
+  if ("date" in b) {
+    if (b.date !== null && !(typeof b.date === "string" && meeting.dates.includes(b.date))) throw new HttpError(400, "이 모임의 날짜가 아니에요.");
+    finalDate = b.date as string | null;
+  }
+  if ("spot" in b) {
+    if (b.spot !== null && !HOTSPOTS.some((h) => h.name === b.spot)) throw new HttpError(400, "추천 지역이 아니에요.");
+    finalSpot = b.spot as string | null;
+  }
+  await store.updateMeetingFinal(meetingId, { finalDate, finalSpot });
 }
 
 export function errorResponse(e: unknown): Response {

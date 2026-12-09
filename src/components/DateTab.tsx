@@ -49,7 +49,8 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
   }
 
   function toggleDate(d: string) {
-    if (mode === "all") return setPicked(d);
+    setPicked(d);
+    if (mode === "all") return;
     if (!selectable(d)) return;
     const next = new Set(latest.current);
     if (next.has(d)) next.delete(d); else next.add(d);
@@ -110,7 +111,7 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
       </div>
       <p className="text-xs text-slate-500">
         {mode === "mine"
-          ? "되는 날짜를 누르세요. 요일(예: 토)을 누르면 그 요일이 한 번에 선택돼요. 자동으로 저장돼요."
+          ? "되는 날짜를 누르세요. 요일(예: 토)을 누르면 그 요일이 한 번에 선택돼요. 누른 날짜를 고른 사람은 아래에 보여요."
           : "진할수록 많이 되는 날이에요. 초록색은 모두 되는 날! 날짜를 누르면 누가 되는지 보여요."}
       </p>
 
@@ -146,9 +147,9 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
           {status === "saving" ? "저장 중…" : status === "saved" ? "저장됨 ✓" : status === "error" ? "저장하지 못했어요. 다시 눌러주세요." : `${mine.size}일 선택됨`}
         </p>
       )}
-      {mode === "all" && pickedNames && (
+      {pickedNames && (
         <div className="card text-sm">
-          <p className="font-semibold">{dateLabel(picked!)}</p>
+          <p className="font-semibold">{dateLabel(picked!)}{mode === "mine" && <span className="ml-1 font-normal text-slate-500">(나 {mine.has(picked!) ? "가능" : "안 됨"})</span>}</p>
           <p className="mt-1 text-emerald-700">가능 ({pickedNames.yes.length}): {pickedNames.yes.join(", ") || "-"}</p>
           <p className="text-slate-500">안 됨 ({pickedNames.no.length}): {pickedNames.no.join(", ") || "-"}</p>
         </div>

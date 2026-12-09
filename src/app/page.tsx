@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { monthLabel, todayKST, upcomingMonths } from "@/lib/dates";
+import { saveHostKey } from "@/lib/client";
 
 export default function Home() {
   const router = useRouter();
@@ -34,6 +35,7 @@ export default function Home() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "모임을 만들지 못했어요.");
+      saveHostKey(data.id, data.hostKey);
       router.push(`/m/${data.id}?created=1`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "모임을 만들지 못했어요.");

@@ -98,7 +98,7 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
           </p>
           {tab === "time" && <DateTab view={view} me={me} onSaved={refresh} />}
           {tab === "place" && <PlaceTab view={view} me={me} onSaved={refresh} />}
-          {tab === "result" && <ResultTab view={view} onShare={() => setShowShare(true)} />}
+          {tab === "result" && <ResultTab view={view} onShare={() => setShowShare(true)} onSaved={refresh} />}
         </>
       )}
     </main>

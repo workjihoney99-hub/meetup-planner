@@ -7,7 +7,10 @@ create table if not exists meetings (
   month         text not null check (month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
   dates         date[] not null,
   timezone      text not null default 'Asia/Seoul',
-  created_at    timestamptz not null default now()
+  created_at    timestamptz not null default now(),
+  host_secret_hash text,          -- 방장 확인용 (모임 만든 사람)
+  final_date    date,             -- 방장이 확정한 날짜
+  final_spot    text              -- 방장이 확정한 지역 이름
 );
 
 create table if not exists participants (

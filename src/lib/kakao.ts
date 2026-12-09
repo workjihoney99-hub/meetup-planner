@@ -91,8 +91,26 @@ export interface NearbyPlace {
   name: string;
   category: string;
   distance: number;
+  address: string;
+  phone: string;
+  lat: number;
+  lng: number;
   url: string;
 }
+
+export type PlaceKind = "food" | "cafe" | "bar" | "play";
+
+const toPlace = (p: any): NearbyPlace => ({
+  id: p.id,
+  name: p.place_name,
+  category: String(p.category_name ?? "").split(" > ").slice(-1)[0],
+  distance: Number(p.distance),
+  address: p.road_address_name || p.address_name || "",
+  phone: p.phone || "",
+  lat: Number(p.y),
+  lng: Number(p.x),
+  url: p.place_url,
+});
 
 const placeCache = new Map<string, Promise<{ lat: number; lng: number } | null>>();
 /** "홍대입구역" 같은 이름 → 정확한 좌표 (못 찾으면 null) */
@@ -109,20 +127,31 @@ export function resolveAnchor(kakao: any, anchor: string): Promise<{ lat: number
 }
 
 /**
- * 좌표 주변의 음식점(FD6)이나 카페(CE7).
- * 카카오 "정확도순"은 장소의 정보·검색 정도가 반영된 순서이고, 평점이나 방문자 수 순위는 아니다.
+ * 좌표 주변 장소. 맛집=음식점(FD6), 카페=CE7, 술집=키워드 "술집", 놀거리=문화시설(CT1)+관광명소(AT4).
+ * 카카오 "정확도순"은 평점이나 방문자 수 순위가 아니다.
  */
-export function nearbyPlaces(kakao: any, lat: number, lng: number, code: "FD6" | "CE7", size = 6): Promise<NearbyPlace[]> {
-  return new Promise((resolve) => {
-    new kakao.maps.services.Places().categorySearch(code, (data: any[], status: string) => {
-      if (status !== kakao.maps.services.Status.OK) return resolve([]);
-      resolve(data.slice(0, size).map((p) => ({
-        id: p.id,
-        name: p.place_name,
-        category: String(p.category_name ?? "").split(" > ").slice(-1)[0],
-        distance: Number(p.distance),
-        url: p.place_url,
-      })));
-    }, { location: new kakao.maps.LatLng(lat, lng), radius: 700, sort: kakao.maps.services.SortBy.ACCURACY });
-  });
+export async function nearbyPlaces(kakao: any, lat: number, lng: number, kind: PlaceKind, size = 8): Promise<NearbyPlace[]> {
+  const places = new kakao.maps.services.Places();
+  const opts = { location: new kakao.maps.LatLng(lat, lng), radius: 800, sort: kakao.maps.services.SortBy.ACCURACY };
+  const done = (resolve: (v: any[]) => void) => (data: any[], status: string) =>
+    resolve(status === kakao.maps.services.Status.OK ? data : []);
+  const byCategory = (code: string) => new Promise<any[]>((r) => places.categorySearch(code, done(r), opts));
+  const byKeyword = (q: string) => new Promise<any[]>((r) => places.keywordSearch(q, done(r), opts));
+
+  let raw: any[];
+  if (kind === "food") raw = await byCategory("FD6");
+  else if (kind === "cafe") raw = await byCategory("CE7");
+  else if (kind === "bar") raw = await byKeyword("술집");
+  else {
+    const [a, b] = await Promise.all([byCategory("CT1"), byCategory("AT4")]);
+    raw = a.flatMap((x, i) => (b[i] ? [x, b[i]] : [x])).concat(b.slice(a.length));
+  }
+  const seen = new Set<string>();
+  return raw.filter((p) => !seen.has(p.id) && seen.add(p.id)).slice(0, size).map(toPlace);
+}
+
+/** 카카오맵 길찾기 링크 (출발지가 있으면 출발지부터) */
+export function directionsUrl(to: { name: string; lat: number; lng: number }, from?: { name: string; lat: number; lng: number } | null): string {
+  const seg = (p: { name: string; lat: number; lng: number }) => `${encodeURIComponent(p.name.replace(/,/g, " "))},${p.lat},${p.lng}`;
+  return from ? `https://map.kakao.com/link/from/${seg(from)}/to/${seg(to)}` : `https://map.kakao.com/link/to/${seg(to)}`;
 }

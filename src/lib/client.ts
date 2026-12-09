@@ -41,6 +41,15 @@ export function saveMyLocation(meetingId: string, loc: MyLocation | null) {
   else localStorage.removeItem(locKey(meetingId));
 }
 
+/** 모임을 만든 기기에만 남는 방장 키 */
+const hostKeyName = (meetingId: string) => `meetup:${meetingId}:host`;
+export function loadHostKey(meetingId: string): string | null {
+  try { return localStorage.getItem(hostKeyName(meetingId)); } catch { return null; }
+}
+export function saveHostKey(meetingId: string, key: string) {
+  localStorage.setItem(hostKeyName(meetingId), key);
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -62,6 +71,8 @@ export const api = {
     call(`/api/meetings/${id}/participants/${me.participantId}/availability`, {
       method: "PUT", body: JSON.stringify({ secret: me.secret, slots }),
     }),
+  setFinal: (id: string, hostKey: string, change: { date?: string | null; spot?: string | null }) =>
+    call(`/api/meetings/${id}/final`, { method: "PUT", body: JSON.stringify({ hostKey, ...change }) }),
   saveLocation: (id: string, me: Identity, loc: MyLocation | null) =>
     call(`/api/meetings/${id}/participants/${me.participantId}/location`, {
       method: "PUT", body: JSON.stringify(loc ? { secret: me.secret, ...loc } : { secret: me.secret, clear: true }),
