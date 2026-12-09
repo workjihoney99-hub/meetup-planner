@@ -91,7 +91,7 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
     const all = total > 1 && c === total;
     return {
       className: `${all ? "bg-emerald-500 text-white font-bold ring-2 ring-emerald-700" : c === 0 ? (past ? "text-slate-300" : "bg-slate-50") : "text-slate-900"} ${picked === d ? "outline outline-2 outline-amber-500" : ""}`,
-      style: !all && c > 0 ? { backgroundColor: `rgba(79, 70, 229, ${0.15 + 0.6 * (c / Math.max(total, 1))})` } : undefined,
+      style: !all && c > 0 ? { backgroundColor: `rgba(70, 112, 91, ${0.15 + 0.6 * (c / Math.max(total, 1))})` } : undefined,
       body: (
         <span className="flex flex-col leading-tight">
           <span>{day}</span>
@@ -113,10 +113,10 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex rounded-xl bg-slate-200 p-1 text-sm font-semibold">
+      <div className="flex rounded-full bg-slate-200 p-1 text-sm font-semibold">
         {(["mine", "all"] as const).map((m) => (
           <button key={m} onClick={() => { setMode(m); setPicked(null); }}
-            className={`flex-1 rounded-lg py-2 ${mode === m ? "bg-white shadow" : "text-slate-600"}`}>
+            className={`flex-1 rounded-full py-2 ${mode === m ? "bg-white shadow-sm" : "text-slate-600"}`}>
             {m === "mine" ? "내 날짜 고르기" : `모두의 날짜 (${total}명)`}
           </button>
         ))}

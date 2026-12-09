@@ -129,20 +129,20 @@ export default function PlaceTab({ view, me, onSaved }: { view: MeetingView; me:
     };
     for (const p of others) {
       chip(p.location!.lat, p.location!.lng,
-        `<div style="padding:3px 8px;border-radius:999px;background:#fff;border:1px solid #6366f1;color:#3730a3;font-size:12px;font-weight:600;white-space:nowrap">${esc(p.name)}</div>`, 1);
+        `<div style="padding:3px 8px;border-radius:999px;background:#fff;border:1px solid #46705b;color:#2c473a;font-size:12px;font-weight:600;white-space:nowrap">${esc(p.name)}</div>`, 1);
     }
     const mine = myLoc ?? meOnServer;
     if (mine) {
       chip(mine.lat, mine.lng,
-        `<div style="padding:3px 8px;border-radius:999px;background:#4f46e5;color:#fff;font-size:12px;font-weight:700;white-space:nowrap">나</div>`, 2);
+        `<div style="padding:3px 8px;border-radius:999px;background:#232120;color:#fff;font-size:12px;font-weight:700;white-space:nowrap">나</div>`, 2);
     }
     if (view.midpoint) {
       chip(view.midpoint.lat, view.midpoint.lng,
-        `<div style="padding:4px 10px;border-radius:999px;background:#10b981;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25)">★ 중간지점</div>`, 3);
+        `<div style="padding:4px 10px;border-radius:999px;background:#46705b;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25)">★ 중간지점</div>`, 3);
     }
     view.hotspots.forEach((h, i) => {
       chip(h.lat, h.lng,
-        `<div style="padding:3px 8px;border-radius:999px;background:#f59e0b;color:#fff;font-size:12px;font-weight:700;white-space:nowrap">${i + 1}. ${esc(h.name)}</div>`, 2);
+        `<div style="padding:3px 8px;border-radius:999px;background:#ead3a8;color:#232120;font-size:12px;font-weight:700;white-space:nowrap">${i + 1}. ${esc(h.name)}</div>`, 2);
     });
     if (!fitted.current && overlays.current.length > 1) {
       map.current.setBounds(bounds, 60, 40, 40, 40);

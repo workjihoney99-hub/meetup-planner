@@ -71,12 +71,12 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
       <header className="flex items-start justify-between gap-2">
         <div>
           <Link href="/" className="text-xs text-indigo-600">모여라</Link>
-          <h1 className="text-xl font-bold">{meeting.title}</h1>
+          <h1 className="text-2xl font-medium tracking-tight text-indigo-800">{meeting.title}</h1>
           <p className="text-sm text-slate-500">
             {getPurpose(meeting.purpose).emoji} {getPurpose(meeting.purpose).label} · {monthLabel(meeting.month)} · {view.participants.length}명 참여
           </p>
         </div>
-        <button className="btn-ghost shrink-0 px-3 py-2" onClick={() => setShowShare((v) => !v)}>공유</button>
+        <button className="btn-ghost shrink-0 px-4 py-2" onClick={() => setShowShare((v) => !v)}>공유</button>
       </header>
 
       {showShare && <SharePanel view={view} onClose={() => setShowShare(false)} />}
@@ -85,10 +85,10 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
         <JoinForm meetingId={id} view={view} onJoined={async (identity) => { await refresh(); setMe(identity); setShowShare(false); }} />
       ) : (
         <>
-          <nav className="sticky top-0 z-20 -mx-4 flex gap-1 bg-slate-50/95 px-4 py-2 backdrop-blur" role="tablist">
+          <nav className="sticky top-0 z-20 -mx-4 flex gap-1 bg-paper/95 px-4 py-2 backdrop-blur" role="tablist">
             {TABS.map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                className={`flex-1 rounded-xl py-2 text-sm font-semibold ${tab === t.id ? "bg-indigo-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
+                className={`flex-1 rounded-full py-2.5 text-sm font-semibold ${tab === t.id ? "bg-ink text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
                 {t.label}
               </button>
             ))}
