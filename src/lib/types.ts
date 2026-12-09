@@ -3,14 +3,10 @@ export type LocationSource = "gps" | "pin" | "search";
 export interface Meeting {
   id: string;
   title: string;
-  /** 후보 날짜 목록 (YYYY-MM-DD, 오름차순) */
+  /** 만날 달 (YYYY-MM) */
+  month: string;
+  /** 그 달의 모든 날짜 (YYYY-MM-DD, 오름차순) */
   dates: string[];
-  /** 하루 시작 시각, 0시부터 분 단위 */
-  startMinute: number;
-  /** 하루 끝 시각, 0시부터 분 단위 (이 시각은 포함하지 않음) */
-  endMinute: number;
-  /** 30 또는 60 */
-  slotMinutes: number;
   timezone: string;
   createdAt: string;
 }
@@ -33,7 +29,7 @@ export interface ParticipantLocation {
   updatedAt: string;
 }
 
-/** 슬롯 키: 모임 시간대 기준 "YYYY-MM-DDTHH:MM" */
+/** 가능한 날짜: "YYYY-MM-DD" */
 export type SlotKey = string;
 
 export interface Availability {
@@ -55,8 +51,22 @@ export interface PublicParticipant {
   } | null;
 }
 
+export interface HotspotRecommendation {
+  name: string;
+  /** 카카오 장소 검색에 쓸 대표 장소 (예: "홍대입구역") */
+  anchor: string;
+  lat: number;
+  lng: number;
+  /** 가장 먼 사람까지의 직선거리 (km) */
+  maxKm: number;
+  /** 평균 직선거리 (km) */
+  avgKm: number;
+}
+
 export interface MeetingView {
   meeting: Meeting;
   participants: PublicParticipant[];
   midpoint: { lat: number; lng: number } | null;
+  /** 출발지가 2명 이상일 때, 모두에게 공평한 핫플 지역 */
+  hotspots: HotspotRecommendation[];
 }

@@ -65,13 +65,12 @@ export const memoryStore: Store = {
 
 /* ───────────── Supabase 저장소 ───────────── */
 
-const KST_OFFSET = "+09:00";
-/** "2026-12-20T18:00" → "2026-12-20T18:00:00+09:00" */
-const slotToTimestamp = (s: SlotKey) => `${s}:00${KST_OFFSET}`;
-/** DB의 timestamptz → 서울 기준 슬롯 키 */
+/** "2026-12-20" → 그날 0시(서울) timestamptz */
+const slotToTimestamp = (s: SlotKey) => `${s}T00:00:00+09:00`;
+/** DB의 timestamptz → 서울 기준 날짜 */
 function timestampToSlot(ts: string): SlotKey {
   const d = new Date(new Date(ts).getTime() + 9 * 3600_000);
-  return d.toISOString().slice(0, 16);
+  return d.toISOString().slice(0, 10);
 }
 
 function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
@@ -84,9 +83,8 @@ function check<T>(res: { data: T; error: { message: string; code?: string } | nu
 
 type Row = Record<string, unknown>;
 const toMeeting = (r: Row): Meeting => ({
-  id: r.id as string, title: r.title as string, dates: r.dates as string[],
-  startMinute: r.start_minute as number, endMinute: r.end_minute as number,
-  slotMinutes: r.slot_minutes as number, timezone: r.timezone as string, createdAt: r.created_at as string,
+  id: r.id as string, title: r.title as string, month: r.month as string, dates: r.dates as string[],
+  timezone: r.timezone as string, createdAt: r.created_at as string,
 });
 const toParticipant = (r: Row): Participant => ({
   id: r.id as string, meetingId: r.meeting_id as string, name: r.name as string,
@@ -101,8 +99,7 @@ export function supabaseStore(db: SupabaseClient): Store {
   return {
     async createMeeting(m) {
       check(await db.from("meetings").insert({
-        id: m.id, title: m.title, dates: m.dates, start_minute: m.startMinute, end_minute: m.endMinute,
-        slot_minutes: m.slotMinutes, timezone: m.timezone, created_at: m.createdAt,
+        id: m.id, title: m.title, month: m.month, dates: m.dates, timezone: m.timezone, created_at: m.createdAt,
       }));
     },
     async getMeeting(id) {

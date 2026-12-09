@@ -4,10 +4,8 @@
 create table if not exists meetings (
   id            text primary key,
   title         text not null check (char_length(title) between 1 and 50),
+  month         text not null check (month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
   dates         date[] not null,
-  start_minute  int  not null check (start_minute between 0 and 1440),
-  end_minute    int  not null check (end_minute between 0 and 1440),
-  slot_minutes  int  not null check (slot_minutes in (30, 60)),
   timezone      text not null default 'Asia/Seoul',
   created_at    timestamptz not null default now()
 );
@@ -22,6 +20,7 @@ create table if not exists participants (
   unique (meeting_id, name)
 );
 
+-- 가능한 날짜 하나 = 한 줄 (그날 0시, 서울 기준)
 create table if not exists availabilities (
   participant_id uuid not null references participants(id) on delete cascade,
   slot_start     timestamptz not null,

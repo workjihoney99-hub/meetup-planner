@@ -140,11 +140,15 @@ export default function PlaceTab({ view, me, onSaved }: { view: MeetingView; me:
       chip(view.midpoint.lat, view.midpoint.lng,
         `<div style="padding:4px 10px;border-radius:999px;background:#10b981;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25)">★ 중간지점</div>`, 3);
     }
+    view.hotspots.forEach((h, i) => {
+      chip(h.lat, h.lng,
+        `<div style="padding:3px 8px;border-radius:999px;background:#f59e0b;color:#fff;font-size:12px;font-weight:700;white-space:nowrap">${i + 1}. ${esc(h.name)}</div>`, 2);
+    });
     if (!fitted.current && overlays.current.length > 1) {
       map.current.setBounds(bounds, 60, 40, 40, 40);
       fitted.current = true;
     }
-  }, [kakao, others, myLoc, meOnServer, view.midpoint]);
+  }, [kakao, others, myLoc, meOnServer, view.midpoint, view.hotspots]);
 
   return (
     <section className="flex flex-col gap-3">
@@ -185,12 +189,12 @@ export default function PlaceTab({ view, me, onSaved }: { view: MeetingView; me:
       ) : (
         <div>
           <div ref={mapEl} className="h-80 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100" />
-          <p className="mt-1 text-xs text-slate-500">지도를 누르면 그 자리를 출발지로 정해요.</p>
+          <p className="mt-1 text-xs text-slate-500">지도를 누르면 그 자리를 출발지로 정해요. 주황색은 추천 핫플 지역이에요.</p>
         </div>
       )}
 
       <div className="card text-sm">
-        <h3 className="font-bold">중간지점</h3>
+        <h3 className="font-bold">중간지점과 추천 지역</h3>
         {view.midpoint ? (
           <p className="mt-1">
             {midInfo?.station ? <><b>{midInfo.station.name}</b> 근처</> : midInfo?.region ? <b>{midInfo.region}</b> : "계산됨"}
@@ -198,6 +202,9 @@ export default function PlaceTab({ view, me, onSaved }: { view: MeetingView; me:
           </p>
         ) : (
           <p className="mt-1 text-slate-500">출발지를 2명 이상 정하면 보여요.</p>
+        )}
+        {view.hotspots.length > 0 && (
+          <p className="mt-1 text-slate-600">추천 핫플: {view.hotspots.map((h) => h.name).join(", ")} (결과 탭에서 맛집·카페 보기)</p>
         )}
         <ul className="mt-2 flex flex-wrap gap-1">
           {view.participants.map((p) => (

@@ -1,54 +1,66 @@
 import { describe, expect, it } from "vitest";
-import { allSlots, bestRanges, countBySlot, dateLabel, isValidDate, midpoint, roundCoord, slotMinutesOfDay } from "../logic";
+import { bestDates, countByDate, dateLabel, distanceKm, isValidDate, isValidMonth, midpoint, monthDates, recommendHotspots, roundCoord } from "../logic";
+import { HOTSPOTS } from "../hotspots";
 
-describe("slots", () => {
-  it("하루 칸을 시작~끝 사이로 만든다", () => {
-    expect(slotMinutesOfDay(600, 720, 60)).toEqual([600, 660]);
-    expect(slotMinutesOfDay(600, 690, 30)).toEqual([600, 630, 660]);
+describe("월과 날짜", () => {
+  it("그 달의 모든 날짜", () => {
+    expect(monthDates("2026-12")).toHaveLength(31);
+    expect(monthDates("2027-02")).toHaveLength(28);
+    expect(monthDates("2028-02").at(-1)).toBe("2028-02-29");
   });
-  it("모든 슬롯 키", () => {
-    expect(allSlots(["2026-12-20"], 1080, 1200, 60)).toEqual(["2026-12-20T18:00", "2026-12-20T19:00"]);
+  it("월 형식 검증", () => {
+    expect(isValidMonth("2026-12")).toBe(true);
+    expect(isValidMonth("2026-13")).toBe(false);
+    expect(isValidMonth("2026-1")).toBe(false);
   });
-});
-
-describe("겹치는 시간", () => {
-  const people = [
-    { name: "A", slots: ["2026-12-20T18:00", "2026-12-20T19:00", "2026-12-20T20:00"] },
-    { name: "B", slots: ["2026-12-20T19:00", "2026-12-20T20:00", "2026-12-21T10:00"] },
-    { name: "C", slots: ["2026-12-20T19:00", "2026-12-20T20:00"] },
-  ];
-  it("칸별 인원을 센다 (중복 칸은 한 번만)", () => {
-    const c = countBySlot([...people, { name: "D", slots: ["2026-12-20T19:00", "2026-12-20T19:00"] }]);
-    expect(c.get("2026-12-20T19:00")).toBe(4);
-    expect(c.get("2026-12-20T18:00")).toBe(1);
-  });
-  it("같은 사람들이 이어서 되는 구간을 묶고 인원순으로 정렬한다", () => {
-    const r = bestRanges(["2026-12-20", "2026-12-21"], 600, 1320, 60, people);
-    expect(r[0]).toMatchObject({ date: "2026-12-20", startMinute: 1140, endMinute: 1260, count: 3, names: ["A", "B", "C"] });
-    expect(r).toHaveLength(3);
-    expect(r[1].count).toBe(1);
-  });
-  it("아무도 없으면 빈 배열", () => {
-    expect(bestRanges(["2026-12-20"], 600, 720, 60, [])).toEqual([]);
-  });
-});
-
-describe("중간지점", () => {
-  it("좌표 평균", () => {
-    expect(midpoint([{ lat: 37.5, lng: 127.0 }, { lat: 37.6, lng: 126.9 }])).toEqual({ lat: 37.55, lng: 126.95 });
-    expect(midpoint([])).toBeNull();
-  });
-  it("좌표 뭉개기", () => {
-    expect(roundCoord(37.566535, 3)).toBe(37.567);
-    expect(roundCoord(126.977969, 2)).toBe(126.98);
-  });
-});
-
-describe("날짜", () => {
-  it("검증과 표시", () => {
+  it("날짜 검증과 표시", () => {
     expect(isValidDate("2026-12-20")).toBe(true);
     expect(isValidDate("2026-02-30")).toBe(false);
-    expect(isValidDate("20261220")).toBe(false);
     expect(dateLabel("2026-12-20")).toBe("12/20(일)");
+  });
+});
+
+describe("겹치는 날짜", () => {
+  const people = [
+    { name: "A", slots: ["2026-12-19", "2026-12-20"] },
+    { name: "B", slots: ["2026-12-20", "2026-12-26"] },
+    { name: "C", slots: ["2026-12-20", "2026-12-26"] },
+  ];
+  it("날짜별 인원 (중복은 한 번만)", () => {
+    const c = countByDate([...people, { name: "D", slots: ["2026-12-20", "2026-12-20"] }]);
+    expect(c.get("2026-12-20")).toBe(4);
+  });
+  it("많은 사람 순, 같으면 빠른 날짜 순", () => {
+    const r = bestDates(monthDates("2026-12"), people);
+    expect(r.map((x) => [x.date, x.count])).toEqual([["2026-12-20", 3], ["2026-12-26", 2], ["2026-12-19", 1]]);
+    expect(r[0].names).toEqual(["A", "B", "C"]);
+  });
+  it("아무도 없으면 빈 배열", () => {
+    expect(bestDates(monthDates("2026-12"), [])).toEqual([]);
+  });
+});
+
+describe("위치", () => {
+  it("좌표 평균과 뭉개기", () => {
+    expect(midpoint([{ lat: 37.5, lng: 127.0 }, { lat: 37.6, lng: 126.9 }])).toEqual({ lat: 37.55, lng: 126.95 });
+    expect(midpoint([])).toBeNull();
+    expect(roundCoord(37.566535, 3)).toBe(37.567);
+  });
+  it("직선거리: 서울시청~강남역 약 9km", () => {
+    const d = distanceKm({ lat: 37.5665, lng: 126.978 }, { lat: 37.4979, lng: 127.0276 });
+    expect(d).toBeGreaterThan(8);
+    expect(d).toBeLessThan(10);
+  });
+  it("핫플 추천: 합정과 성수 사이면 가운데 번화가가 1등", () => {
+    const people = [{ lat: 37.5495, lng: 126.9137 }, { lat: 37.5446, lng: 127.0559 }];
+    const r = recommendHotspots(people, HOTSPOTS);
+    expect(r).toHaveLength(3);
+    // 두 사람 사이 거리는 약 12.5km이므로 공평한 곳은 가장 먼 사람이 7km 안쪽
+    expect(r[0].maxKm).toBeLessThan(7);
+    expect(["명동", "을지로", "종로·익선동", "용산·용리단길", "이태원·한남", "왕십리", "서촌·광화문"]).toContain(r[0].name);
+    expect(r[0].maxKm).toBeLessThanOrEqual(r[1].maxKm);
+  });
+  it("출발지가 없으면 추천 없음", () => {
+    expect(recommendHotspots([], HOTSPOTS)).toEqual([]);
   });
 });

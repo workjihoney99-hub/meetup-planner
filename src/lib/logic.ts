@@ -2,80 +2,72 @@ import type { SlotKey } from "./types";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export function minuteToLabel(minute: number): string {
-  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+/** "2026-12" → 그 달의 모든 날짜 */
+export function monthDates(month: string): string[] {
+  const [y, m] = month.split("-").map(Number);
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Array.from({ length: days }, (_, i) => `${month}-${pad(i + 1)}`);
 }
 
-/** 하루의 시간 칸 시작 시각 목록 (분) */
-export function slotMinutesOfDay(startMinute: number, endMinute: number, slotMinutes: number): number[] {
-  const out: number[] = [];
-  for (let m = startMinute; m + slotMinutes <= endMinute; m += slotMinutes) out.push(m);
-  return out;
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+export function isValidMonth(s: unknown): s is string {
+  return typeof s === "string" && MONTH_RE.test(s);
 }
 
-export function slotKey(date: string, minute: number): SlotKey {
-  return `${date}T${minuteToLabel(minute)}`;
-}
-
-/** 모임의 모든 유효한 슬롯 키 */
-export function allSlots(dates: string[], startMinute: number, endMinute: number, slotMinutes: number): SlotKey[] {
-  const mins = slotMinutesOfDay(startMinute, endMinute, slotMinutes);
-  return dates.flatMap((d) => mins.map((m) => slotKey(d, m)));
-}
-
-/** 슬롯별 가능한 사람 수 */
-export function countBySlot(people: { slots: SlotKey[] }[]): Map<SlotKey, number> {
+/** 날짜별 가능한 사람 수 */
+export function countByDate(people: { slots: SlotKey[] }[]): Map<SlotKey, number> {
   const counts = new Map<SlotKey, number>();
   for (const p of people) for (const s of new Set(p.slots)) counts.set(s, (counts.get(s) ?? 0) + 1);
   return counts;
 }
 
-export interface TimeRange {
+export interface DateRank {
   date: string;
-  startMinute: number;
-  endMinute: number;
   count: number;
   names: string[];
 }
 
-/**
- * 같은 날, 이어지는 칸 중 같은 사람들이 가능한 구간을 묶어서
- * 인원이 많은 순 → 긴 순 → 빠른 순으로 정렬해 돌려준다.
- */
-export function bestRanges(
-  dates: string[],
-  startMinute: number,
-  endMinute: number,
-  slotMinutes: number,
-  people: { name: string; slots: SlotKey[] }[],
-  limit = 3,
-): TimeRange[] {
-  const mins = slotMinutesOfDay(startMinute, endMinute, slotMinutes);
+/** 많은 사람이 되는 날짜 순 (같으면 빠른 날짜 먼저) */
+export function bestDates(dates: string[], people: { name: string; slots: SlotKey[] }[], limit = 3): DateRank[] {
   const sets = people.map((p) => ({ name: p.name, slots: new Set(p.slots) }));
-  const ranges: TimeRange[] = [];
-  for (const date of dates) {
-    let cur: TimeRange | null = null;
-    for (const m of mins) {
-      const key = slotKey(date, m);
-      const names = sets.filter((p) => p.slots.has(key)).map((p) => p.name);
-      const sig = names.join("\u0000");
-      if (cur && names.length > 0 && cur.names.join("\u0000") === sig && cur.endMinute === m) {
-        cur.endMinute = m + slotMinutes;
-      } else {
-        if (cur) ranges.push(cur);
-        cur = names.length > 0 ? { date, startMinute: m, endMinute: m + slotMinutes, count: names.length, names } : null;
-      }
-    }
-    if (cur) ranges.push(cur);
-  }
-  ranges.sort(
-    (a, b) =>
-      b.count - a.count ||
-      b.endMinute - b.startMinute - (a.endMinute - a.startMinute) ||
-      a.date.localeCompare(b.date) ||
-      a.startMinute - b.startMinute,
-  );
-  return ranges.slice(0, limit);
+  return dates
+    .map((date) => {
+      const names = sets.filter((p) => p.slots.has(date)).map((p) => p.name);
+      return { date, count: names.length, names };
+    })
+    .filter((r) => r.count > 0)
+    .sort((a, b) => b.count - a.count || a.date.localeCompare(b.date))
+    .slice(0, limit);
+}
+
+/** 두 좌표 사이 직선거리 (km) */
+export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 6371;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * 번화가 중에서 모두에게 공평한 곳을 고른다.
+ * 가장 먼 사람의 거리가 짧은 순, 같으면 평균 거리가 짧은 순.
+ */
+export function recommendHotspots<T extends { lat: number; lng: number }>(
+  people: { lat: number; lng: number }[],
+  hotspots: T[],
+  limit = 3,
+): (T & { maxKm: number; avgKm: number })[] {
+  if (people.length === 0) return [];
+  return hotspots
+    .map((h) => {
+      const ds = people.map((p) => distanceKm(p, h));
+      const round1 = (n: number) => Math.round(n * 10) / 10;
+      return { ...h, maxKm: round1(Math.max(...ds)), avgKm: round1(ds.reduce((s, d) => s + d, 0) / ds.length) };
+    })
+    .sort((a, b) => a.maxKm - b.maxKm || a.avgKm - b.avgKm)
+    .slice(0, limit);
 }
 
 /** 좌표 평균으로 구한 중간지점 */

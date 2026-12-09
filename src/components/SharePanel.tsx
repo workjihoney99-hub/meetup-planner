@@ -4,13 +4,12 @@ import { useState } from "react";
 import type { MeetingView } from "@/lib/types";
 import { meetingUrl } from "@/lib/client";
 import { KAKAO_JS_KEY, loadKakaoShare } from "@/lib/kakao";
-import { dateLabel } from "@/lib/logic";
+import { monthLabel } from "@/lib/dates";
 
 export default function SharePanel({ view, onClose }: { view: MeetingView; onClose: () => void }) {
   const [msg, setMsg] = useState("");
   const url = meetingUrl(view.meeting.id);
-  const { dates } = view.meeting;
-  const period = dates.length === 1 ? dateLabel(dates[0]) : `${dateLabel(dates[0])} ~ ${dateLabel(dates.at(-1)!)}`;
+  const period = monthLabel(view.meeting.month);
 
   async function copy() {
     try {
@@ -26,14 +25,14 @@ export default function SharePanel({ view, onClose }: { view: MeetingView; onClo
       const Kakao = await loadKakaoShare();
       Kakao.Share.sendDefault({
         objectType: "text",
-        text: `📅 ${view.meeting.title}\n${period} 중에 되는 시간을 골라주세요!`,
+        text: `📅 ${view.meeting.title}\n${period} 중에 되는 날짜를 골라주세요!`,
         link: { mobileWebUrl: url, webUrl: url },
-        buttonTitle: "시간 고르러 가기",
+        buttonTitle: "날짜 고르러 가기",
       });
     } catch {
       // 키가 없거나 SDK를 못 불러오면 휴대폰 기본 공유로 대신한다
       if (navigator.share) {
-        navigator.share({ title: view.meeting.title, text: `${period} 중에 되는 시간을 골라주세요!`, url }).catch(() => {});
+        navigator.share({ title: view.meeting.title, text: `${period} 중에 되는 날짜를 골라주세요!`, url }).catch(() => {});
       } else {
         copy();
       }

@@ -85,3 +85,44 @@ export function searchPlaces(kakao: any, query: string): Promise<PlaceResult[]> 
     });
   });
 }
+
+export interface NearbyPlace {
+  id: string;
+  name: string;
+  category: string;
+  distance: number;
+  url: string;
+}
+
+const placeCache = new Map<string, Promise<{ lat: number; lng: number } | null>>();
+/** "홍대입구역" 같은 이름 → 정확한 좌표 (못 찾으면 null) */
+export function resolveAnchor(kakao: any, anchor: string): Promise<{ lat: number; lng: number } | null> {
+  if (!placeCache.has(anchor)) {
+    placeCache.set(anchor, new Promise((resolve) => {
+      new kakao.maps.services.Places().keywordSearch(anchor, (data: any[], status: string) => {
+        if (status !== kakao.maps.services.Status.OK || !data.length) return resolve(null);
+        resolve({ lat: Number(data[0].y), lng: Number(data[0].x) });
+      });
+    }));
+  }
+  return placeCache.get(anchor)!;
+}
+
+/**
+ * 좌표 주변의 음식점(FD6)이나 카페(CE7).
+ * 카카오 "정확도순"은 장소의 정보·검색 정도가 반영된 순서이고, 평점이나 방문자 수 순위는 아니다.
+ */
+export function nearbyPlaces(kakao: any, lat: number, lng: number, code: "FD6" | "CE7", size = 6): Promise<NearbyPlace[]> {
+  return new Promise((resolve) => {
+    new kakao.maps.services.Places().categorySearch(code, (data: any[], status: string) => {
+      if (status !== kakao.maps.services.Status.OK) return resolve([]);
+      resolve(data.slice(0, size).map((p) => ({
+        id: p.id,
+        name: p.place_name,
+        category: String(p.category_name ?? "").split(" > ").slice(-1)[0],
+        distance: Number(p.distance),
+        url: p.place_url,
+      })));
+    }, { location: new kakao.maps.LatLng(lat, lng), radius: 700, sort: kakao.maps.services.SortBy.ACCURACY });
+  });
+}

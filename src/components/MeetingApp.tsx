@@ -4,16 +4,16 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MeetingView } from "@/lib/types";
 import { api, ApiError, clearIdentity, loadIdentity, type Identity } from "@/lib/client";
-import { dateLabel, minuteToLabel } from "@/lib/logic";
+import { monthLabel } from "@/lib/dates";
 import JoinForm from "./JoinForm";
 import SharePanel from "./SharePanel";
-import TimeTab from "./TimeTab";
+import DateTab from "./DateTab";
 import PlaceTab from "./PlaceTab";
 import ResultTab from "./ResultTab";
 
 type Tab = "time" | "place" | "result";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "time", label: "🕒 시간" },
+  { id: "time", label: "📅 날짜" },
   { id: "place", label: "📍 장소" },
   { id: "result", label: "✨ 결과" },
 ];
@@ -64,7 +64,6 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
   if (!view || !ready) return <p className="mt-20 text-center text-slate-400">불러오는 중…</p>;
 
   const { meeting } = view;
-  const first = meeting.dates[0], last = meeting.dates.at(-1)!;
 
   return (
     <main className="flex flex-col gap-4">
@@ -73,7 +72,7 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
           <Link href="/" className="text-xs text-indigo-600">모여라</Link>
           <h1 className="text-xl font-bold">{meeting.title}</h1>
           <p className="text-sm text-slate-500">
-            {first === last ? dateLabel(first) : `${dateLabel(first)} ~ ${dateLabel(last)}`} · {minuteToLabel(meeting.startMinute)}~{minuteToLabel(meeting.endMinute)} · {view.participants.length}명 참여
+            {monthLabel(meeting.month)} · {view.participants.length}명 참여
           </p>
         </div>
         <button className="btn-ghost shrink-0 px-3 py-2" onClick={() => setShowShare((v) => !v)}>공유</button>
@@ -97,7 +96,7 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
             <b>{me.name}</b>(으)로 참여 중 ·{" "}
             <button className="underline" onClick={() => { clearIdentity(id); setMe(null); }}>다른 이름으로</button>
           </p>
-          {tab === "time" && <TimeTab view={view} me={me} onSaved={refresh} />}
+          {tab === "time" && <DateTab view={view} me={me} onSaved={refresh} />}
           {tab === "place" && <PlaceTab view={view} me={me} onSaved={refresh} />}
           {tab === "result" && <ResultTab view={view} onShare={() => setShowShare(true)} />}
         </>

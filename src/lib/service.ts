@@ -3,7 +3,8 @@ import { customAlphabet } from "nanoid";
 import { randomUUID } from "node:crypto";
 import { getStore } from "./store";
 import { hashPin, hashSecret, newSecret, pinMatches, secretMatches } from "./auth";
-import { allSlots, isValidDate, isValidLatLng, midpoint, roundCoord } from "./logic";
+import { isValidLatLng, isValidMonth, midpoint, monthDates, recommendHotspots, roundCoord } from "./logic";
+import { HOTSPOTS } from "./hotspots";
 import type { LocationSource, Meeting, MeetingView, Participant } from "./types";
 
 export class HttpError extends Error {
@@ -11,25 +12,15 @@ export class HttpError extends Error {
 }
 
 const meetingId = customAlphabet("23456789abcdefghijkmnpqrstuvwxyz", 10);
-const MAX_DATES = 31;
 const MAX_NAME = 20;
 
 export async function createMeeting(input: unknown): Promise<Meeting> {
   const b = (input ?? {}) as Record<string, unknown>;
   const title = typeof b.title === "string" ? b.title.trim() : "";
   if (!title || title.length > 50) throw new HttpError(400, "모임 이름은 1~50자로 입력해주세요.");
-  const dates = Array.isArray(b.dates) ? [...new Set(b.dates)].filter(isValidDate).sort() : [];
-  if (dates.length === 0) throw new HttpError(400, "후보 날짜를 하나 이상 골라주세요.");
-  if (dates.length > MAX_DATES) throw new HttpError(400, `후보 날짜는 최대 ${MAX_DATES}일까지 고를 수 있어요.`);
-  const slotMinutes = b.slotMinutes === 30 ? 30 : 60;
-  const startMinute = Number(b.startMinute);
-  const endMinute = Number(b.endMinute);
-  if (!Number.isInteger(startMinute) || !Number.isInteger(endMinute) || startMinute < 0 || endMinute > 24 * 60 ||
-      startMinute % slotMinutes !== 0 || endMinute % slotMinutes !== 0 || endMinute - startMinute < slotMinutes) {
-    throw new HttpError(400, "시간대를 다시 확인해주세요.");
-  }
+  if (!isValidMonth(b.month)) throw new HttpError(400, "만날 달을 골라주세요.");
   const m: Meeting = {
-    id: meetingId(), title, dates, startMinute, endMinute, slotMinutes,
+    id: meetingId(), title, month: b.month, dates: monthDates(b.month),
     timezone: "Asia/Seoul", createdAt: new Date().toISOString(),
   };
   await getStore().createMeeting(m);
@@ -55,8 +46,9 @@ export async function getMeetingView(id: string): Promise<MeetingView> {
         location: l ? { lat: roundCoord(l.lat, 2), lng: roundCoord(l.lng, 2), areaLabel: l.areaLabel } : null,
       };
     }),
-    // 중간지점은 저장된(약 100m 단위) 좌표로 서버에서 계산한다
+    // 중간지점과 핫플 추천은 저장된(약 100m 단위) 좌표로 서버에서 계산한다
     midpoint: locs.length >= 2 ? midpoint(locs) : null,
+    hotspots: locs.length >= 2 ? recommendHotspots(locs, HOTSPOTS) : [],
   };
 }
 
@@ -103,7 +95,7 @@ export async function saveAvailability(meetingId: string, participantId: string,
   const b = (input ?? {}) as Record<string, unknown>;
   await authorize(meetingId, participantId, b.secret);
   const meeting = (await getStore().getMeeting(meetingId))!;
-  const valid = new Set(allSlots(meeting.dates, meeting.startMinute, meeting.endMinute, meeting.slotMinutes));
+  const valid = new Set(meeting.dates);
   const slots = Array.isArray(b.slots) ? [...new Set(b.slots)].filter((s): s is string => typeof s === "string" && valid.has(s)) : [];
   await getStore().replaceAvailabilities(participantId, slots);
 }

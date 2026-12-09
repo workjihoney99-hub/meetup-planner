@@ -1,33 +1,36 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import DatePicker from "@/components/DatePicker";
-
-const HOURS = Array.from({ length: 25 }, (_, h) => h);
+import { useEffect, useState } from "react";
+import { monthLabel, todayKST, upcomingMonths } from "@/lib/dates";
 
 export default function Home() {
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [dates, setDates] = useState<string[]>([]);
-  const [startHour, setStartHour] = useState(10);
-  const [endHour, setEndHour] = useState(22);
-  const [slotMinutes, setSlotMinutes] = useState<30 | 60>(60);
+  const [months, setMonths] = useState<string[]>([]);
+  const [month, setMonth] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // 이번 달은 방문할 때마다 브라우저에서 계산한다
+  useEffect(() => {
+    const list = upcomingMonths(todayKST(), 6);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMonths(list);
+    setMonth(list[0]);
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     if (!title.trim()) return setError("모임 이름을 입력해주세요.");
-    if (dates.length === 0) return setError("후보 날짜를 하나 이상 골라주세요.");
-    if (endHour <= startHour) return setError("끝나는 시각이 시작 시각보다 늦어야 해요.");
+    if (!month) return setError("만날 달을 골라주세요.");
     setBusy(true);
     try {
       const res = await fetch("/api/meetings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, dates, startMinute: startHour * 60, endMinute: endHour * 60, slotMinutes }),
+        body: JSON.stringify({ title, month }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "모임을 만들지 못했어요.");
@@ -42,7 +45,7 @@ export default function Home() {
     <main className="flex flex-col gap-4">
       <header className="py-2">
         <h1 className="text-2xl font-bold">모여라 👋</h1>
-        <p className="mt-1 text-sm text-slate-600">링크 하나로 다 같이 되는 시간과 만나기 좋은 중간지점을 찾아요.</p>
+        <p className="mt-1 text-sm text-slate-600">링크 하나로 다 같이 되는 날짜와 만나기 좋은 핫플을 찾아요.</p>
       </header>
 
       <form onSubmit={submit} className="flex flex-col gap-4">
@@ -52,29 +55,20 @@ export default function Home() {
         </section>
 
         <section className="card">
-          <span className="label">후보 날짜</span>
-          <DatePicker value={dates} onChange={setDates} />
-        </section>
-
-        <section className="card">
-          <span className="label">시간대</span>
-          <div className="flex items-center gap-2">
-            <select className="input" value={startHour} onChange={(e) => setStartHour(Number(e.target.value))} aria-label="시작 시각">
-              {HOURS.slice(0, 24).map((h) => <option key={h} value={h}>{h}시</option>)}
-            </select>
-            <span className="text-slate-500">~</span>
-            <select className="input" value={endHour} onChange={(e) => setEndHour(Number(e.target.value))} aria-label="끝 시각">
-              {HOURS.slice(1).map((h) => <option key={h} value={h}>{h}시</option>)}
-            </select>
-          </div>
-          <div className="mt-3 flex gap-2">
-            {([60, 30] as const).map((m) => (
-              <button key={m} type="button" onClick={() => setSlotMinutes(m)}
-                className={`flex-1 rounded-xl border px-3 py-2 text-sm ${slotMinutes === m ? "border-indigo-600 bg-indigo-50 font-semibold text-indigo-700" : "border-slate-300 bg-white"}`}>
-                {m === 60 ? "1시간 단위" : "30분 단위"}
-              </button>
-            ))}
-          </div>
+          <span className="label">몇 월에 만날까요?</span>
+          {months.length === 0 ? (
+            <div className="h-28" aria-busy="true" />
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
+              {months.map((m) => (
+                <button key={m} type="button" onClick={() => setMonth(m)} aria-pressed={month === m}
+                  className={`rounded-xl border px-2 py-3 text-sm ${month === m ? "border-indigo-600 bg-indigo-600 font-semibold text-white" : "border-slate-300 bg-white hover:bg-indigo-50"}`}>
+                  {monthLabel(m)}
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="mt-2 text-xs text-slate-500">참여자들이 이 달 달력에서 되는 날짜를 골라요.</p>
         </section>
 
         {error && <p className="text-sm text-rose-600" role="alert">{error}</p>}
