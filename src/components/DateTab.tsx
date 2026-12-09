@@ -49,8 +49,8 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
   }
 
   function toggleDate(d: string) {
-    setPicked(d);
-    if (mode === "all") return;
+    // 내 날짜 고르기에서는 누르면 선택만 바뀐다 (누가 골랐는지는 아래 목록에 항상 보임)
+    if (mode === "all") return setPicked(d);
     if (!selectable(d)) return;
     const next = new Set(latest.current);
     if (next.has(d)) next.delete(d); else next.add(d);
@@ -76,9 +76,15 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
     const day = Number(d.slice(8));
     if (mode === "mine") {
       const on = mine.has(d);
+      const c = counts.get(d) ?? 0;
       return {
         className: on ? "bg-indigo-600 text-white font-semibold" : past ? "text-slate-300" : "bg-slate-100 hover:bg-indigo-100",
-        body: day,
+        body: (
+          <span className="flex flex-col leading-tight">
+            <span>{day}</span>
+            {c > 0 && <span className={`text-[10px] ${on ? "text-indigo-100" : "text-slate-500"}`}>{c}명</span>}
+          </span>
+        ),
       };
     }
     const c = counts.get(d) ?? 0;
@@ -94,6 +100,12 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
       ),
     };
   }
+
+  // 누군가 고른 날짜 전체, 날짜순
+  const byDate = meeting.dates
+    .map((date) => ({ date, names: people.filter((p) => p.slots.includes(date)).map((p) => p.name) }))
+    .filter((r) => r.names.length > 0)
+    .map((r) => ({ ...r, count: r.names.length }));
 
   const pickedNames = picked
     ? { yes: people.filter((p) => p.slots.includes(picked)).map((p) => p.name), no: people.filter((p) => !p.slots.includes(picked)).map((p) => p.name) }
@@ -111,7 +123,7 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
       </div>
       <p className="text-xs text-slate-500">
         {mode === "mine"
-          ? "되는 날짜를 누르세요. 요일(예: 토)을 누르면 그 요일이 한 번에 선택돼요. 누른 날짜를 고른 사람은 아래에 보여요."
+          ? "되는 날짜를 누르세요. 요일(예: 토)을 누르면 그 요일이 한 번에 선택돼요. 누가 골랐는지는 아래에 보여요."
           : "진할수록 많이 되는 날이에요. 초록색은 모두 되는 날! 날짜를 누르면 누가 되는지 보여요."}
       </p>
 
@@ -147,11 +159,28 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
           {status === "saving" ? "저장 중…" : status === "saved" ? "저장됨 ✓" : status === "error" ? "저장하지 못했어요. 다시 눌러주세요." : `${mine.size}일 선택됨`}
         </p>
       )}
-      {pickedNames && (
+      {mode === "all" && pickedNames && (
         <div className="card text-sm">
-          <p className="font-semibold">{dateLabel(picked!)}{mode === "mine" && <span className="ml-1 font-normal text-slate-500">(나 {mine.has(picked!) ? "가능" : "안 됨"})</span>}</p>
+          <p className="font-semibold">{dateLabel(picked!)}</p>
           <p className="mt-1 text-emerald-700">가능 ({pickedNames.yes.length}): {pickedNames.yes.join(", ") || "-"}</p>
           <p className="text-slate-500">안 됨 ({pickedNames.no.length}): {pickedNames.no.join(", ") || "-"}</p>
+        </div>
+      )}
+
+      {byDate.length > 0 && (
+        <div className="card text-sm">
+          <h3 className="mb-2 font-bold">날짜별로 누가 골랐나</h3>
+          <ul className="flex flex-col gap-1.5">
+            {byDate.map((r) => (
+              <li key={r.date} className={`rounded-lg px-3 py-2 ${mine.has(r.date) ? "bg-indigo-50 ring-1 ring-indigo-200" : "bg-slate-50"}`}>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-semibold">{dateLabel(r.date)}{mine.has(r.date) && <span className="ml-1 text-xs font-normal text-indigo-600">내가 고름</span>}</span>
+                  <span className={`shrink-0 text-xs font-bold ${total > 1 && r.count === total ? "text-emerald-700" : "text-slate-600"}`}>{total}명 중 {r.count}명</span>
+                </div>
+                <p className="text-xs text-slate-600">{r.names.join(", ")}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>
