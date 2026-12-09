@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MeetingView } from "@/lib/types";
 import { api, ApiError, clearIdentity, loadIdentity, type Identity } from "@/lib/client";
 import { monthLabel } from "@/lib/dates";
+import { getPurpose } from "@/lib/purposes";
 import JoinForm from "./JoinForm";
 import SharePanel from "./SharePanel";
 import DateTab from "./DateTab";
@@ -72,7 +73,7 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
           <Link href="/" className="text-xs text-indigo-600">모여라</Link>
           <h1 className="text-xl font-bold">{meeting.title}</h1>
           <p className="text-sm text-slate-500">
-            {monthLabel(meeting.month)} · {view.participants.length}명 참여
+            {getPurpose(meeting.purpose).emoji} {getPurpose(meeting.purpose).label} · {monthLabel(meeting.month)} · {view.participants.length}명 참여
           </p>
         </div>
         <button className="btn-ghost shrink-0 px-3 py-2" onClick={() => setShowShare((v) => !v)}>공유</button>

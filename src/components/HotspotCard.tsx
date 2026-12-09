@@ -4,18 +4,11 @@
 import { useEffect, useState } from "react";
 import type { HotspotRecommendation } from "@/lib/types";
 import type { MyLocation } from "@/lib/client";
-import {
-  directionsUrl, KAKAO_JS_KEY, loadKakaoMaps, nearbyPlaces, resolveAnchor, type NearbyPlace, type PlaceKind,
-} from "@/lib/kakao";
+import { directionsUrl, KAKAO_JS_KEY, loadKakaoMaps, nearbyPlaces, resolveAnchor, type NearbyPlace } from "@/lib/kakao";
+import { getPurpose } from "@/lib/purposes";
 
-const KINDS: { id: PlaceKind; label: string; word: string }[] = [
-  { id: "food", label: "🍽 맛집", word: "맛집" },
-  { id: "cafe", label: "☕ 카페", word: "카페" },
-  { id: "bar", label: "🍻 술집", word: "술집" },
-  { id: "play", label: "🎳 놀거리", word: "가볼만한곳" },
-];
-
-export default function HotspotCard({ spot, label, open, onToggle, myLoc, highlight, children }: {
+export default function HotspotCard({ spot, label, open, onToggle, myLoc, highlight, children, purpose }: {
+  purpose: string;
   spot: HotspotRecommendation;
   label: string;
   open: boolean;
@@ -24,8 +17,10 @@ export default function HotspotCard({ spot, label, open, onToggle, myLoc, highli
   highlight?: boolean;
   children?: React.ReactNode;
 }) {
-  const [kind, setKind] = useState<PlaceKind>("food");
-  const [places, setPlaces] = useState<Partial<Record<PlaceKind, NearbyPlace[]>>>({});
+  const tabs = getPurpose(purpose).tabs;
+  const [kind, setKind] = useState(tabs[0].id);
+  const [places, setPlaces] = useState<Record<string, NearbyPlace[]>>({});
+  const tab = tabs.find((t) => t.id === kind) ?? tabs[0];
   const [center, setCenter] = useState<{ lat: number; lng: number }>({ lat: spot.lat, lng: spot.lng });
   const [error, setError] = useState("");
 
@@ -35,15 +30,15 @@ export default function HotspotCard({ spot, label, open, onToggle, myLoc, highli
     loadKakaoMaps()
       .then(async (kakao: any) => {
         const c = (await resolveAnchor(kakao, spot.anchor)) ?? { lat: spot.lat, lng: spot.lng };
-        const list = await nearbyPlaces(kakao, c.lat, c.lng, kind);
+        const list = await nearbyPlaces(kakao, c.lat, c.lng, tab.query);
         if (alive) { setCenter(c); setPlaces((p) => ({ ...p, [kind]: list })); }
       })
       .catch(() => { if (alive) setError("장소를 불러오지 못했어요."); });
     return () => { alive = false; };
-  }, [open, kind, places, spot]);
+  }, [open, kind, places, spot, tab]);
 
   const list = places[kind];
-  const word = KINDS.find((k) => k.id === kind)!.word;
+  const word = tab.more;
   const from = myLoc ? { name: "내 출발지", lat: myLoc.lat, lng: myLoc.lng } : null;
 
   return (
@@ -62,10 +57,10 @@ export default function HotspotCard({ spot, label, open, onToggle, myLoc, highli
             className="mb-3 block rounded-lg bg-white py-2 text-center text-sm font-semibold text-indigo-700 ring-1 ring-indigo-200">
             🧭 {from ? "내 출발지에서" : ""} {spot.anchor}까지 길찾기
           </a>
-          <div className="mb-2 grid grid-cols-4 gap-1 text-xs font-semibold">
-            {KINDS.map((k) => (
+          <div className="mb-2 flex flex-wrap gap-1 text-xs font-semibold">
+            {tabs.map((k) => (
               <button key={k.id} onClick={() => setKind(k.id)}
-                className={`rounded-full px-2 py-1 ${kind === k.id ? "bg-indigo-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
+                className={`whitespace-nowrap rounded-full px-3 py-1 ${kind === k.id ? "bg-indigo-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
                 {k.label}
               </button>
             ))}

@@ -69,7 +69,7 @@ export default function ResultTab({ view, onShare, onSaved }: { view: MeetingVie
           <div className="flex items-center gap-2 text-sm text-slate-500">📍 지역 {badge(spotConfirmed)}</div>
           {finalSpot ? (
             <div className="mt-1">
-              <HotspotCard spot={finalSpot} label={finalSpot.name} open={open} onToggle={() => setOpen(!open)} myLoc={myLoc} highlight />
+              <HotspotCard purpose={meeting.purpose} spot={finalSpot} label={finalSpot.name} open={open} onToggle={() => setOpen(!open)} myLoc={myLoc} highlight />
             </div>
           ) : (
             <p className="mt-1 text-slate-500">출발지를 2명 이상 정하면 지역을 추천해드려요.</p>

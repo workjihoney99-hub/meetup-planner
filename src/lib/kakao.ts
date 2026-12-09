@@ -3,6 +3,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // 카카오 SDK는 공식 타입이 없어 최소한으로만 any를 쓴다.
 
+import type { PlaceQuery } from "./purposes";
+
 declare global {
   interface Window { kakao?: any; Kakao?: any }
 }
@@ -98,7 +100,6 @@ export interface NearbyPlace {
   url: string;
 }
 
-export type PlaceKind = "food" | "cafe" | "bar" | "play";
 
 const toPlace = (p: any): NearbyPlace => ({
   id: p.id,
@@ -127,27 +128,23 @@ export function resolveAnchor(kakao: any, anchor: string): Promise<{ lat: number
 }
 
 /**
- * 좌표 주변 장소. 맛집=음식점(FD6), 카페=CE7, 술집=키워드 "술집", 놀거리=문화시설(CT1)+관광명소(AT4).
+ * 좌표 주변 장소. 카테고리나 키워드를 여러 개 주면 결과를 번갈아 섞는다.
  * 카카오 "정확도순"은 평점이나 방문자 수 순위가 아니다.
  */
-export async function nearbyPlaces(kakao: any, lat: number, lng: number, kind: PlaceKind, size = 8): Promise<NearbyPlace[]> {
+export async function nearbyPlaces(kakao: any, lat: number, lng: number, query: PlaceQuery, size = 8): Promise<NearbyPlace[]> {
   const places = new kakao.maps.services.Places();
   const opts = { location: new kakao.maps.LatLng(lat, lng), radius: 800, sort: kakao.maps.services.SortBy.ACCURACY };
   const done = (resolve: (v: any[]) => void) => (data: any[], status: string) =>
     resolve(status === kakao.maps.services.Status.OK ? data : []);
-  const byCategory = (code: string) => new Promise<any[]>((r) => places.categorySearch(code, done(r), opts));
-  const byKeyword = (q: string) => new Promise<any[]>((r) => places.keywordSearch(q, done(r), opts));
-
-  let raw: any[];
-  if (kind === "food") raw = await byCategory("FD6");
-  else if (kind === "cafe") raw = await byCategory("CE7");
-  else if (kind === "bar") raw = await byKeyword("술집");
-  else {
-    const [a, b] = await Promise.all([byCategory("CT1"), byCategory("AT4")]);
-    raw = a.flatMap((x, i) => (b[i] ? [x, b[i]] : [x])).concat(b.slice(a.length));
-  }
+  const lists = await Promise.all(
+    "categories" in query
+      ? query.categories.map((c) => new Promise<any[]>((r) => places.categorySearch(c, done(r), opts)))
+      : query.keywords.map((q) => new Promise<any[]>((r) => places.keywordSearch(q, done(r), opts))),
+  );
+  const mixed: any[] = [];
+  for (let i = 0; i < Math.max(0, ...lists.map((l) => l.length)); i++) for (const l of lists) if (l[i]) mixed.push(l[i]);
   const seen = new Set<string>();
-  return raw.filter((p) => !seen.has(p.id) && seen.add(p.id)).slice(0, size).map(toPlace);
+  return mixed.filter((p) => !seen.has(p.id) && seen.add(p.id)).slice(0, size).map(toPlace);
 }
 
 /** 카카오맵 길찾기 링크 (출발지가 있으면 출발지부터) */

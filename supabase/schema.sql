@@ -4,6 +4,7 @@
 create table if not exists meetings (
   id            text primary key,
   title         text not null check (char_length(title) between 1 and 50),
+  purpose       text not null default 'friends',   -- 모임 목적 (src/lib/purposes.ts)
   month         text not null check (month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
   dates         date[] not null,
   timezone      text not null default 'Asia/Seoul',

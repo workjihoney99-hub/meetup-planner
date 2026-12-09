@@ -3,6 +3,8 @@ export type LocationSource = "gps" | "pin" | "search";
 export interface Meeting {
   id: string;
   title: string;
+  /** 모임 목적 (purposes.ts의 id) */
+  purpose: string;
   /** 만날 달 (YYYY-MM) */
   month: string;
   /** 그 달의 모든 날짜 (YYYY-MM-DD, 오름차순) */

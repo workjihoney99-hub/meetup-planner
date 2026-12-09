@@ -4,12 +4,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { monthLabel, todayKST, upcomingMonths } from "@/lib/dates";
 import { saveHostKey } from "@/lib/client";
+import { PURPOSES } from "@/lib/purposes";
 
 export default function Home() {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [months, setMonths] = useState<string[]>([]);
   const [month, setMonth] = useState("");
+  const [purpose, setPurpose] = useState(PURPOSES[0].id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -31,7 +33,7 @@ export default function Home() {
       const res = await fetch("/api/meetings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, month }),
+        body: JSON.stringify({ title, month, purpose }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "모임을 만들지 못했어요.");
@@ -54,6 +56,19 @@ export default function Home() {
         <section className="card">
           <label className="label" htmlFor="title">모임 이름</label>
           <input id="title" className="input" maxLength={50} placeholder="예) 연말 동기 모임" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </section>
+
+        <section className="card">
+          <span className="label">어떤 모임이에요?</span>
+          <div className="flex flex-wrap gap-2">
+            {PURPOSES.map((p) => (
+              <button key={p.id} type="button" onClick={() => setPurpose(p.id)} aria-pressed={purpose === p.id}
+                className={`rounded-full border px-3 py-2 text-sm ${purpose === p.id ? "border-indigo-600 bg-indigo-600 font-semibold text-white" : "border-slate-300 bg-white hover:bg-indigo-50"}`}>
+                {p.emoji} {p.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">목적에 맞는 장소(예: 데이트는 와인바, 회식은 고깃집)를 추천해요.</p>
         </section>
 
         <section className="card">

@@ -5,6 +5,7 @@ import { getStore } from "./store";
 import { hashPin, hashSecret, newSecret, pinMatches, secretMatches } from "./auth";
 import { isValidLatLng, isValidMonth, midpoint, monthDates, recommendHotspots, roundCoord } from "./logic";
 import { HOTSPOTS } from "./hotspots";
+import { DEFAULT_PURPOSE, isValidPurpose } from "./purposes";
 import type { LocationSource, Meeting, MeetingView, Participant } from "./types";
 
 export class HttpError extends Error {
@@ -19,9 +20,10 @@ export async function createMeeting(input: unknown): Promise<{ meeting: Meeting;
   const title = typeof b.title === "string" ? b.title.trim() : "";
   if (!title || title.length > 50) throw new HttpError(400, "모임 이름은 1~50자로 입력해주세요.");
   if (!isValidMonth(b.month)) throw new HttpError(400, "만날 달을 골라주세요.");
+  const purpose = isValidPurpose(b.purpose) ? b.purpose : DEFAULT_PURPOSE;
   const hostKey = newSecret();
   const m: Meeting = {
-    id: meetingId(), title, month: b.month, dates: monthDates(b.month),
+    id: meetingId(), title, purpose, month: b.month, dates: monthDates(b.month),
     timezone: "Asia/Seoul", createdAt: new Date().toISOString(),
     hostSecretHash: hashSecret(hostKey), finalDate: null, finalSpot: null,
   };

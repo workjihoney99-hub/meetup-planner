@@ -88,7 +88,7 @@ function check<T>(res: { data: T; error: { message: string; code?: string } | nu
 
 type Row = Record<string, unknown>;
 const toMeeting = (r: Row): Meeting => ({
-  id: r.id as string, title: r.title as string, month: r.month as string, dates: r.dates as string[],
+  id: r.id as string, title: r.title as string, purpose: (r.purpose as string | null) ?? "friends", month: r.month as string, dates: r.dates as string[],
   timezone: r.timezone as string, createdAt: r.created_at as string,
   hostSecretHash: (r.host_secret_hash as string | null) ?? null,
   finalDate: (r.final_date as string | null) ?? null,
@@ -107,7 +107,7 @@ export function supabaseStore(db: SupabaseClient): Store {
   return {
     async createMeeting(m) {
       check(await db.from("meetings").insert({
-        id: m.id, title: m.title, month: m.month, dates: m.dates, timezone: m.timezone, created_at: m.createdAt,
+        id: m.id, title: m.title, purpose: m.purpose, month: m.month, dates: m.dates, timezone: m.timezone, created_at: m.createdAt,
         host_secret_hash: m.hostSecretHash, final_date: m.finalDate, final_spot: m.finalSpot,
       }));
     },
