@@ -1,0 +1,74 @@
+"use client";
+
+import type { MeetingView, SlotKey, LocationSource } from "./types";
+
+export interface Identity {
+  participantId: string;
+  secret: string;
+  name: string;
+}
+
+const key = (meetingId: string) => `meetup:${meetingId}`;
+
+export function loadIdentity(meetingId: string): Identity | null {
+  try {
+    const raw = localStorage.getItem(key(meetingId));
+    return raw ? (JSON.parse(raw) as Identity) : null;
+  } catch {
+    return null;
+  }
+}
+export function saveIdentity(meetingId: string, id: Identity) {
+  localStorage.setItem(key(meetingId), JSON.stringify(id));
+}
+export function clearIdentity(meetingId: string) {
+  localStorage.removeItem(key(meetingId));
+}
+
+/** 내가 지정한 정확한 위치는 내 기기에만 남긴다 (서버에는 약 100m 단위로 저장) */
+export interface MyLocation { lat: number; lng: number; areaLabel: string; source: LocationSource }
+const locKey = (meetingId: string) => `meetup:${meetingId}:loc`;
+export function loadMyLocation(meetingId: string): MyLocation | null {
+  try {
+    const raw = localStorage.getItem(locKey(meetingId));
+    return raw ? (JSON.parse(raw) as MyLocation) : null;
+  } catch {
+    return null;
+  }
+}
+export function saveMyLocation(meetingId: string, loc: MyLocation | null) {
+  if (loc) localStorage.setItem(locKey(meetingId), JSON.stringify(loc));
+  else localStorage.removeItem(locKey(meetingId));
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+async function call<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" }, cache: "no-store" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? "요청에 실패했어요.");
+  return data as T;
+}
+
+export const api = {
+  view: (id: string) => call<MeetingView>(`/api/meetings/${id}`),
+  join: (id: string, name: string, pin: string) =>
+    call<{ participantId: string; secret: string; returning: boolean }>(`/api/meetings/${id}/join`, {
+      method: "POST", body: JSON.stringify({ name, pin }),
+    }),
+  saveSlots: (id: string, me: Identity, slots: SlotKey[]) =>
+    call(`/api/meetings/${id}/participants/${me.participantId}/availability`, {
+      method: "PUT", body: JSON.stringify({ secret: me.secret, slots }),
+    }),
+  saveLocation: (id: string, me: Identity, loc: MyLocation | null) =>
+    call(`/api/meetings/${id}/participants/${me.participantId}/location`, {
+      method: "PUT", body: JSON.stringify(loc ? { secret: me.secret, ...loc } : { secret: me.secret, clear: true }),
+    }),
+};
+
+export function meetingUrl(id: string): string {
+  const base = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+  return `${base.replace(/\/$/, "")}/m/${id}`;
+}

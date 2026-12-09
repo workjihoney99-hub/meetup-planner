@@ -1,26 +1,17 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+html, body { font-family: var(--font-sans); }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+/* 시간 격자에서 드래그할 때 화면이 스크롤되지 않게 */
+.no-touch-scroll { touch-action: none; }
+
+@utility btn-primary { @apply inline-flex items-center justify-center gap-1 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:opacity-50 bg-indigo-600 text-white hover:bg-indigo-700; }
+@utility btn-ghost { @apply inline-flex items-center justify-center gap-1 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:opacity-50 border border-slate-300 bg-white text-slate-700 hover:bg-slate-100; }
+@utility btn-kakao { @apply inline-flex items-center justify-center gap-1 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:opacity-50 bg-[#FEE500] text-[#191919] hover:brightness-95; }
+@utility card { @apply rounded-2xl border border-slate-200 bg-white p-4 shadow-sm; }
+@utility input { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200; }
+@utility label { @apply mb-1 block text-sm font-semibold text-slate-700; }
