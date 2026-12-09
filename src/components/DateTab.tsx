@@ -113,6 +113,10 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
 
   return (
     <section className="flex flex-col gap-3">
+      <div>
+        <p className="eyebrow">Step 1</p>
+        <h2 className="display text-2xl">언제 시간 돼요?</h2>
+      </div>
       <div className="flex rounded-full bg-slate-200 p-1 text-sm font-semibold">
         {(["mine", "all"] as const).map((m) => (
           <button key={m} onClick={() => { setMode(m); setPicked(null); }}

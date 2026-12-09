@@ -152,8 +152,12 @@ export default function PlaceTab({ view, me, onSaved }: { view: MeetingView; me:
 
   return (
     <section className="flex flex-col gap-3">
+      <div>
+        <p className="eyebrow">Step 2</p>
+        <h2 className="display text-2xl">어디서 출발해요?</h2>
+      </div>
       <div className="card flex flex-col gap-3">
-        <h2 className="font-bold">내 출발지</h2>
+        <h3 className="font-bold">내 출발지</h3>
         <p className="text-sm text-slate-600">
           {myLoc || meOnServer ? <>현재: <b>{(myLoc ?? meOnServer)!.areaLabel}</b></> : "아직 정하지 않았어요."}
           <span className="block text-xs text-slate-500">다른 사람에게는 동네 이름과 대략적인 위치만 보여요.</span>
