@@ -1,24 +1,50 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { monthLabel, todayKST, upcomingMonths } from "@/lib/dates";
+import { useEffect, useState } from "react";
+import { josa, monthLabel, todayKST, upcomingMonths, weekday } from "@/lib/dates";
+import { monthDates } from "@/lib/logic";
 import { saveHostKey } from "@/lib/client";
 import { PURPOSES, getPurpose } from "@/lib/purposes";
-import { Arrow, AvatarStack } from "@/components/Avatars";
+import Icon from "@/components/Icon";
+import { AvatarStack } from "@/components/Avatars";
 
-const STEPS = ["어떤 모임", "언제", "이름"] as const;
+const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+const SAMPLE = ["지헌", "민수", "영희", "수진", "태호"];
+
+/** 문장 속 빈칸처럼 보이는 선택 상자 */
+function Blank({ value, onChange, options, label }: {
+  value: string; onChange: (v: string) => void; options: { value: string; text: string }[]; label: string;
+}) {
+  const current = options.find((o) => o.value === value)?.text ?? "";
+  return (
+    <span className="relative inline-flex items-center gap-1 border-b-2 border-indigo-600 pb-0.5 text-indigo-600">
+      <span>{current}</span>
+      <Icon name="chevronDown" size={22} stroke={2.4} />
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
+        className="absolute inset-0 cursor-pointer appearance-none opacity-0">
+        {options.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
+      </select>
+    </span>
+  );
+}
+
+/** 미리보기용 가짜 응답 수 (날짜마다 고정) */
+function sampleCount(date: string) {
+  const d = Number(date.slice(8));
+  const w = weekday(date);
+  const base = w === 5 || w === 6 ? 3 : w === 0 ? 2 : 1;
+  return Math.min(5, Math.max(0, base + ((d * 7) % 4) - 1));
+}
 
 export default function Home() {
   const router = useRouter();
-  const [step, setStep] = useState(0);
   const [title, setTitle] = useState("");
   const [months, setMonths] = useState<string[]>([]);
   const [month, setMonth] = useState("");
   const [purpose, setPurpose] = useState(PURPOSES[0].id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const titleRef = useRef<HTMLInputElement>(null);
 
   // 이번 달은 방문할 때마다 브라우저에서 계산한다
   useEffect(() => {
@@ -28,22 +54,20 @@ export default function Home() {
     setMonth(list[0]);
   }, []);
 
-  useEffect(() => {
-    if (step === 2) titleRef.current?.focus();
-  }, [step]);
+  const p = getPurpose(purpose);
+  const m = month ? Number(month.slice(5)) : 0;
+  const autoTitle = month ? `${m}월 ${p.label}` : p.label;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (step < 2) return setStep(step + 1);
     setError("");
-    if (!title.trim()) return setError("모임 이름을 입력해주세요.");
-    if (!month) return setError("만날 달을 골라주세요.");
+    if (!month) return;
     setBusy(true);
     try {
       const res = await fetch("/api/meetings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, month, purpose }),
+        body: JSON.stringify({ title: title.trim() || autoTitle, month, purpose }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "모임을 만들지 못했어요.");
@@ -55,157 +79,93 @@ export default function Home() {
     }
   }
 
-  const p = getPurpose(purpose);
+  const dates = month ? monthDates(month) : [];
+  const cells: (string | null)[] = dates.length ? [...Array(weekday(dates[0])).fill(null), ...dates] : [];
+  const best = dates.reduce<string | null>((b, d) => (b === null || sampleCount(d) > sampleCount(b) ? d : b), null);
 
   return (
-    <main className="flex flex-col gap-14">
-      {/* 상단 내비 */}
-      <nav className="flex items-center justify-between">
-        <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-sm text-white">모</span>
-          모여라
-        </span>
-        <a href="#create" className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold">시작하기</a>
+    <main className="flex flex-col">
+      <nav className="flex h-12 items-center">
+        <span className="text-[19px] font-extrabold tracking-[-0.05em]">모여라</span>
       </nav>
 
-      {/* 히어로 */}
-      <section className="flex flex-col gap-6">
-        <span className="w-fit rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">
-          🎉 로그인 없이 · 링크 하나로
-        </span>
-        <h1 className="display text-[44px] text-ink">
-          단톡방에서<br />
-          약속 잡느라<br />
-          <span className="text-indigo-600">지치지 마세요.</span>
+      <section className="pt-8">
+        <h1 className="text-[34px] font-bold leading-[1.18] tracking-[-0.04em]">
+          약속 잡기,<br />링크 하나면 돼요
         </h1>
-        <p className="max-w-sm text-[15px] leading-relaxed text-slate-600">
-          친구들이 되는 날을 고르고 출발지를 찍으면, 모두에게 공평한 날짜와 번화가를 골라드려요.
+        <p className="subtitle mt-3 max-w-[22rem]">
+          친구들이 되는 날을 고르고 출발지를 찍으면 모두가 오기 편한 날짜와 동네를 찾아드려요.
         </p>
-        <div className="flex items-center gap-3">
-          <a href="#create" className="btn-big">약속 만들기 <Arrow /></a>
-          <span className="text-xs text-slate-500">1분이면 끝</span>
-        </div>
-
-        {/* 미리보기 카드 */}
-        <div className="relative mt-4 rounded-[2rem] bg-indigo-100 p-5 pb-6">
-          <div className="rounded-3xl bg-white p-4 shadow-[0_20px_40px_-20px_rgba(35,33,32,0.35)]">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[11px] text-slate-500">🥂 친구 모임 · 12월</p>
-                <p className="font-semibold">연말 동기 모임</p>
-              </div>
-              <AvatarStack names={["지헌", "민수", "영희", "수진", "태호"]} size={28} max={4} />
-            </div>
-            <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[11px]">
-              {["일", "월", "화", "수", "목", "금", "토"].map((w) => <span key={w} className="text-slate-400">{w}</span>)}
-              {Array.from({ length: 14 }, (_, i) => {
-                const heat = [0, 0, 1, 0, 2, 3, 4, 0, 1, 0, 2, 3, 5, 3][i];
-                return (
-                  <span key={i} className={`rounded-md py-1.5 ${heat === 5 ? "bg-emerald-500 font-bold text-white" : ""}`}
-                    style={heat > 0 && heat < 5 ? { backgroundColor: `rgba(70,112,91,${0.12 + heat * 0.14})` } : undefined}>
-                    {i + 8}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-          <div className="absolute -bottom-5 right-4 flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lg">
-            ✨ 12/20(토) · 성수
-          </div>
-        </div>
       </section>
 
-      {/* 이렇게 써요 */}
-      <section className="flex flex-col gap-4">
-        <p className="eyebrow">How it works</p>
-        <h2 className="display text-3xl">세 단계면 약속 끝</h2>
-        <ol className="flex flex-col gap-3">
-          {[
-            { t: "링크 보내기", d: "모임을 만들고 카톡으로 링크를 공유해요.", e: "🔗" },
-            { t: "날짜·출발지 고르기", d: "친구들은 이름만 쓰고 되는 날과 출발지를 골라요.", e: "📅" },
-            { t: "결과 확인", d: "다 되는 날과 공평한 번화가, 맛집까지 바로 보여요.", e: "✨" },
-          ].map((s, i) => (
-            <li key={s.t} className="flex items-start gap-4 rounded-3xl bg-white p-5 ring-1 ring-slate-200">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-xl">{s.e}</span>
-              <div>
-                <p className="text-xs font-semibold text-indigo-600">STEP {i + 1}</p>
-                <p className="font-semibold">{s.t}</p>
-                <p className="text-sm text-slate-600">{s.d}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <form onSubmit={submit} className="card mt-8 flex flex-col p-6">
+        <p className="text-[26px] font-bold leading-[1.55] tracking-[-0.035em]">
+          {months.length > 0 ? (
+            <Blank label="만날 달" value={month} onChange={setMonth} options={months.map((x) => ({ value: x, text: monthLabel(x).replace(/^\d+년 /, "") }))} />
+          ) : <span className="text-slate-300">12월</span>}
+          에<br />
+          <Blank label="모임 종류" value={purpose} onChange={setPurpose} options={PURPOSES.map((x) => ({ value: x.id, text: x.label }))} />
+          <span>{josa(p.label, "을를").slice(p.label.length)}</span><br />
+          잡아볼게요
+        </p>
 
-      {/* 만들기 위저드 */}
-      <section id="create" className="scroll-mt-6">
-        <form onSubmit={submit} className="flex flex-col gap-6 rounded-[2rem] bg-ink p-6 text-white">
+        <label htmlFor="title" className="label mt-8">모임 이름</label>
+        <input id="title" className="input" maxLength={50} placeholder={autoTitle} value={title} onChange={(e) => setTitle(e.target.value)} />
+
+        {error && <p className="mt-3 text-sm text-rose-600" role="alert">{error}</p>}
+        <button className="btn-cta mt-5" disabled={busy || !month}>{busy ? "만드는 중" : "링크 만들기"}</button>
+        <p className="mt-3 text-center text-[13px] text-slate-500">가입 없이 바로 시작해요</p>
+      </form>
+
+      {/* 친구들이 보게 될 달력 미리보기: 고른 달에 맞춰 바뀐다 */}
+      <section className="mt-16">
+        <h2 className="text-[22px] font-bold tracking-[-0.03em]">친구들은 이렇게 골라요</h2>
+        <p className="subtitle mt-1">각자 되는 날을 누르면 겹치는 날이 진해져요.</p>
+        <div className="mt-5 rounded-3xl bg-indigo-800 p-5 text-white">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-white/60">약속 만들기 · {step + 1}/3</p>
-            <div className="flex gap-1.5">
-              {STEPS.map((s, i) => (
-                <button key={s} type="button" onClick={() => i <= step && setStep(i)} aria-label={`${i + 1}단계 ${s}`}
-                  className={`h-1.5 rounded-full transition-all ${i === step ? "w-8 bg-indigo-300" : i < step ? "w-4 bg-white/70" : "w-4 bg-white/20"}`} />
-              ))}
-            </div>
+            <p className="font-semibold">{month ? monthLabel(month) : ""}</p>
+            <AvatarStack names={SAMPLE} size={26} max={5} ring="ring-indigo-800" />
           </div>
-
-          {step === 0 && (
-            <div className="flex flex-col gap-4">
-              <h2 className="display text-3xl">어떤 모임이에요?</h2>
-              <div className="grid grid-cols-2 gap-2">
-                {PURPOSES.map((x) => (
-                  <button key={x.id} type="button" onClick={() => setPurpose(x.id)} aria-pressed={purpose === x.id}
-                    className={`flex flex-col items-start gap-1 rounded-2xl px-4 py-3 text-left text-sm transition ${purpose === x.id ? "bg-indigo-300 font-semibold text-ink" : "bg-white/10 hover:bg-white/15"}`}>
-                    <span className="text-2xl">{x.emoji}</span>
-                    {x.label}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-white/50">목적에 맞는 장소를 추천해요. 데이트는 와인바, 회식은 고깃집처럼요.</p>
-            </div>
-          )}
-
-          {step === 1 && (
-            <div className="flex flex-col gap-4">
-              <h2 className="display text-3xl">몇 월에 만날까요?</h2>
-              {months.length === 0 ? <div className="h-28" aria-busy="true" /> : (
-                <div className="grid grid-cols-3 gap-2">
-                  {months.map((m) => (
-                    <button key={m} type="button" onClick={() => setMonth(m)} aria-pressed={month === m}
-                      className={`rounded-2xl py-4 text-sm transition ${month === m ? "bg-indigo-300 font-semibold text-ink" : "bg-white/10 hover:bg-white/15"}`}>
-                      {monthLabel(m)}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <p className="text-xs text-white/50">친구들이 이 달 달력에서 되는 날짜를 골라요.</p>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="flex flex-col gap-4">
-              <h2 className="display text-3xl">모임 이름을 지어주세요</h2>
-              <input ref={titleRef} id="title" maxLength={50} placeholder={`예) 연말 ${p.label}`} value={title} onChange={(e) => setTitle(e.target.value)}
-                className="w-full border-b-2 border-white/30 bg-transparent py-3 text-2xl outline-none placeholder:text-white/30 focus:border-indigo-300" />
-              <p className="text-sm text-white/60">{p.emoji} {p.label} · {month && monthLabel(month)}</p>
-            </div>
-          )}
-
-          {error && <p className="text-sm text-rose-300" role="alert">{error}</p>}
-          <div className="flex items-center justify-between gap-3">
-            {step > 0
-              ? <button type="button" className="text-sm text-white/60 underline-offset-4 hover:underline" onClick={() => setStep(step - 1)}>← 이전</button>
-              : <span />}
-            <button className="inline-flex items-center gap-3 rounded-full bg-white py-2 pl-6 pr-2 font-semibold text-ink disabled:opacity-40" disabled={busy}>
-              {busy ? "만드는 중…" : step < 2 ? "다음" : "모임 만들고 링크 받기"}
-              <Arrow dark />
-            </button>
+          <div className="mt-4 grid grid-cols-7 gap-1 text-center text-[13px]">
+            {WEEK.map((w) => <span key={w} className="pb-1 text-white/50">{w}</span>)}
+            {cells.map((d, i) => {
+              if (!d) return <span key={`e${i}`} />;
+              const c = sampleCount(d);
+              const top = d === best;
+              return (
+                <span key={d} className={`tnum flex aspect-square items-center justify-center rounded-xl ${top ? "bg-accent font-bold" : ""}`}
+                  style={!top && c > 0 ? { backgroundColor: `rgba(255,255,255,${0.05 + c * 0.07})` } : undefined}>
+                  {Number(d.slice(8))}
+                </span>
+              );
+            })}
           </div>
-        </form>
+          {best && (
+            <p className="mt-4 text-sm text-white/80">
+              <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-accent align-middle" />
+              {Number(best.slice(5, 7))}월 {Number(best.slice(8))}일에 가장 많이 모일 수 있어요
+            </p>
+          )}
+        </div>
       </section>
 
-      <footer className="text-center text-xs text-slate-400">모여라 · 친구 약속 잡기</footer>
+      <section className="mt-16">
+        <h2 className="text-[22px] font-bold tracking-[-0.03em]">약속이 정해지기까지</h2>
+        <dl className="mt-4 divide-y divide-line border-y border-line">
+          {[
+            ["링크 보내기", "카카오톡으로 링크를 보내면 친구들은 이름만 쓰고 들어와요."],
+            ["날짜와 출발지", "각자 되는 날을 고르고, 집이나 회사 근처를 지도에 찍어요."],
+            ["결과", "다 같이 되는 날과 가장 먼 사람도 오기 편한 동네 세 곳, 그 근처 가게까지 보여줘요."],
+          ].map(([t, d]) => (
+            <div key={t} className="grid grid-cols-[6.5rem_1fr] gap-3 py-4">
+              <dt className="font-semibold">{t}</dt>
+              <dd className="text-[15px] leading-relaxed text-slate-600">{d}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <footer className="mt-16 text-[13px] text-slate-400">모여라</footer>
     </main>
   );
 }
