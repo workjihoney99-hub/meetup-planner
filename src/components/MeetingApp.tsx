@@ -13,6 +13,7 @@ import PlaceTab from "./PlaceTab";
 import ResultTab from "./ResultTab";
 import { AvatarStack } from "./Avatars";
 import Icon from "./Icon";
+import { MeetingSkeleton } from "./Skeleton";
 
 type Tab = "time" | "place" | "result";
 const TABS: { id: Tab; label: string; next: string }[] = [
@@ -69,7 +70,7 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
   }, [view, me, id]);
 
   if (error && !view) return <p className="mt-20 text-center text-slate-600">{error}</p>;
-  if (!view || !ready) return <p className="mt-20 text-center text-slate-400">불러오는 중…</p>;
+  if (!view || !ready) return <MeetingSkeleton />;
 
   const { meeting, participants } = view;
   const purpose = getPurpose(meeting.purpose);
@@ -128,7 +129,7 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
             </div>
           </nav>
 
-          <div className="pt-6">
+          <div key={tab} className="anim-rise pt-6">
             {tab === "time" && <DateTab view={view} me={me} onSaved={refresh} />}
             {tab === "place" && <PlaceTab view={view} me={me} onSaved={refresh} />}
             {tab === "result" && <ResultTab view={view} onShare={() => setShowShare(true)} onSaved={refresh} />}

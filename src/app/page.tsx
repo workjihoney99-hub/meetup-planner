@@ -8,24 +8,20 @@ import { saveHostKey } from "@/lib/client";
 import { PURPOSES, getPurpose } from "@/lib/purposes";
 import Icon from "@/components/Icon";
 import { AvatarStack } from "@/components/Avatars";
+import Sheet from "@/components/Sheet";
+import { MeetingSkeleton } from "@/components/Skeleton";
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 const SAMPLE = ["지헌", "민수", "영희", "수진", "태호"];
 
-/** 문장 속 빈칸처럼 보이는 선택 상자 */
-function Blank({ value, onChange, options, label }: {
-  value: string; onChange: (v: string) => void; options: { value: string; text: string }[]; label: string;
-}) {
-  const current = options.find((o) => o.value === value)?.text ?? "";
+/** 문장 속 빈칸: 누르면 선택 시트가 열린다 */
+function Blank({ text, onClick, label }: { text: string; onClick: () => void; label: string }) {
   return (
-    <span className="relative inline-flex items-center gap-1 border-b-2 border-indigo-600 pb-0.5 text-indigo-600">
-      <span>{current}</span>
-      <Icon name="chevronDown" size={22} stroke={2.4} />
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
-        className="absolute inset-0 cursor-pointer appearance-none opacity-0">
-        {options.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
-      </select>
-    </span>
+    <button type="button" onClick={onClick} aria-label={`${label}: ${text}`} aria-haspopup="dialog"
+      className="group inline-flex items-center gap-1 rounded-xl bg-indigo-50 py-0.5 pl-2.5 pr-1.5 align-baseline text-indigo-600 transition hover:bg-indigo-100 active:scale-[0.97]">
+      <span>{text}</span>
+      <Icon name="chevronDown" size={20} stroke={2.4} className="translate-y-[1px] text-indigo-400 transition group-hover:text-indigo-600" />
+    </button>
   );
 }
 
@@ -45,6 +41,7 @@ export default function Home() {
   const [purpose, setPurpose] = useState(PURPOSES[0].id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [sheet, setSheet] = useState<"month" | "purpose" | null>(null);
 
   // 이번 달은 방문할 때마다 브라우저에서 계산한다
   useEffect(() => {
@@ -63,6 +60,7 @@ export default function Home() {
     setError("");
     if (!month) return;
     setBusy(true);
+    window.scrollTo({ top: 0 });
     try {
       const res = await fetch("/api/meetings", {
         method: "POST",
@@ -83,8 +81,48 @@ export default function Home() {
   const cells: (string | null)[] = dates.length ? [...Array(weekday(dates[0])).fill(null), ...dates] : [];
   const best = dates.reduce<string | null>((b, d) => (b === null || sampleCount(d) > sampleCount(b) ? d : b), null);
 
+  // 만들기를 누르면 바로 다음 화면의 뼈대로 바꿔서 기다림이 느껴지지 않게 한다
+  if (busy) return <MeetingSkeleton />;
+
   return (
     <main className="flex flex-col">
+      {sheet === "month" && (
+        <Sheet title="몇 월에 만날까요?" onClose={() => setSheet(null)}>
+          <div className="grid grid-cols-3 gap-2">
+            {months.map((x, i) => {
+              const on = x === month;
+              return (
+                <button key={x} onClick={() => { setMonth(x); setSheet(null); }} aria-pressed={on}
+                  className={`flex flex-col items-start rounded-2xl px-4 py-3.5 text-left transition active:scale-[0.97] ${on ? "bg-ink text-white" : "bg-slate-100 hover:bg-slate-200"}`}>
+                  <span className={`text-[13px] ${on ? "text-white/60" : "text-slate-500"}`}>{i === 0 ? "이번 달" : i === 1 ? "다음 달" : x.slice(0, 4)}</span>
+                  <span className="tnum text-[22px] font-bold tracking-[-0.03em]">{Number(x.slice(5))}월</span>
+                </button>
+              );
+            })}
+          </div>
+        </Sheet>
+      )}
+      {sheet === "purpose" && (
+        <Sheet title="어떤 모임이에요?" onClose={() => setSheet(null)}>
+          <ul className="-mx-2 flex flex-col">
+            {PURPOSES.map((x) => {
+              const on = x.id === purpose;
+              return (
+                <li key={x.id}>
+                  <button onClick={() => { setPurpose(x.id); setSheet(null); }} aria-pressed={on}
+                    className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3.5 text-left transition hover:bg-slate-50 active:scale-[0.99] ${on ? "bg-indigo-50 hover:bg-indigo-50" : ""}`}>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-[17px] font-semibold ${on ? "text-indigo-700" : ""}`}>{x.label}</span>
+                      <span className="block truncate text-[13px] text-slate-500">{x.tabs.map((t) => t.label).join(", ")} 추천</span>
+                    </span>
+                    {on && <Icon name="check" size={22} stroke={2.4} className="shrink-0 text-indigo-600" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Sheet>
+      )}
       <nav className="flex h-12 items-center">
         <span className="text-[19px] font-extrabold tracking-[-0.05em]">모여라</span>
       </nav>
@@ -100,11 +138,9 @@ export default function Home() {
 
       <form onSubmit={submit} className="card mt-8 flex flex-col p-6">
         <p className="text-[26px] font-bold leading-[1.55] tracking-[-0.035em]">
-          {months.length > 0 ? (
-            <Blank label="만날 달" value={month} onChange={setMonth} options={months.map((x) => ({ value: x, text: monthLabel(x).replace(/^\d+년 /, "") }))} />
-          ) : <span className="text-slate-300">12월</span>}
+          {month ? <Blank label="만날 달" text={`${m}월`} onClick={() => setSheet("month")} /> : <span className="skel inline-block h-8 w-16 align-middle" />}
           에<br />
-          <Blank label="모임 종류" value={purpose} onChange={setPurpose} options={PURPOSES.map((x) => ({ value: x.id, text: x.label }))} />
+          <Blank label="모임 종류" text={p.label} onClick={() => setSheet("purpose")} />
           <span>{josa(p.label, "을를").slice(p.label.length)}</span><br />
           잡아볼게요
         </p>

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import MeetingApp from "@/components/MeetingApp";
+import { MeetingSkeleton } from "@/components/Skeleton";
 
 async function Meeting({ params, searchParams }: PageProps<"/m/[id]">) {
   const { id } = await params;
@@ -9,7 +10,7 @@ async function Meeting({ params, searchParams }: PageProps<"/m/[id]">) {
 
 export default function MeetingPage(props: PageProps<"/m/[id]">) {
   return (
-    <Suspense fallback={<p className="mt-20 text-center text-slate-400">불러오는 중…</p>}>
+    <Suspense fallback={<MeetingSkeleton />}>
       <Meeting {...props} />
     </Suspense>
   );

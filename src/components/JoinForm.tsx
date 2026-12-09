@@ -7,6 +7,7 @@ import { josa, monthLabel } from "@/lib/dates";
 import { getPurpose } from "@/lib/purposes";
 import { Avatar, AvatarStack } from "./Avatars";
 import Icon from "./Icon";
+import { TopProgress } from "./Skeleton";
 
 export default function JoinForm({ meetingId, view, onJoined }: {
   meetingId: string; view: MeetingView; onJoined: (me: Identity) => void;
@@ -40,6 +41,7 @@ export default function JoinForm({ meetingId, view, onJoined }: {
 
   return (
     <section className="flex flex-col pt-8">
+      {busy && <TopProgress />}
       <p className="text-sm font-medium text-slate-500">{monthLabel(meeting.month)} {purpose.label}에 초대받았어요</p>
       <h1 className="title mt-2 text-[34px]">{meeting.title}</h1>
       <div className="mt-5 flex items-center gap-3">
