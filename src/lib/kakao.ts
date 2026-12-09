@@ -22,7 +22,6 @@ function loadScript(src: string): Promise<void> {
     const s = document.createElement("script");
     s.src = src;
     s.async = true;
-    s.crossOrigin = "anonymous";
     s.onload = () => { s.dataset.loaded = "1"; resolve(); };
     s.onerror = () => reject(new Error(`스크립트를 불러오지 못했어요: ${src}`));
     document.head.appendChild(s);

@@ -37,8 +37,10 @@ export default function PlaceTab({ view, me, onSaved }: { view: MeetingView; me:
 
   useEffect(() => {
     if (!KAKAO_JS_KEY) return;
-    loadKakaoMaps().then(setKakao).catch(() =>
-      setMapError("지도를 불러오지 못했어요. 카카오 디벨로퍼스에 이 사이트 도메인이 등록됐는지 확인해주세요."));
+    loadKakaoMaps().then(setKakao).catch((e) => {
+      console.error("[kakao] 지도 SDK 로드 실패", e);
+      setMapError(`지도를 불러오지 못했어요. 카카오 디벨로퍼스에 이 사이트 도메인(${window.location.origin})이 JavaScript SDK 도메인으로 등록됐는지 확인해주세요.`);
+    });
   }, []);
 
   async function setLocation(lat: number, lng: number, source: LocationSource, label?: string) {
