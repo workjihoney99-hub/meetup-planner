@@ -105,3 +105,35 @@ export function dateLabel(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${WEEKDAYS[d.getUTCDay()]})`;
 }
+
+export const MAX_RANGE_DAYS = 92;
+
+/** start~end(포함) 사이의 모든 날짜. 잘못됐으면 빈 배열 */
+export function rangeDates(start: string, end: string): string[] {
+  if (!isValidDate(start) || !isValidDate(end) || start > end) return [];
+  const out: string[] = [];
+  const d = new Date(`${start}T00:00:00Z`);
+  const last = new Date(`${end}T00:00:00Z`).getTime();
+  while (d.getTime() <= last && out.length <= MAX_RANGE_DAYS) {
+    out.push(d.toISOString().slice(0, 10));
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return out;
+}
+
+/** 날짜 목록에 들어 있는 달들 ("2026-12", "2027-01", ...) */
+export function monthsOf(dates: string[]): string[] {
+  return [...new Set(dates.map((d) => d.slice(0, 7)))];
+}
+
+/** 기간 이름: 한 달 전체면 "12월", 아니면 "12월 15일~1월 10일" */
+export function periodLabel(dates: string[]): string {
+  if (dates.length === 0) return "";
+  const a = dates[0], b = dates[dates.length - 1];
+  const md = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`;
+  const months = monthsOf(dates);
+  if (months.length === 1 && dates.length === monthDates(months[0]).length) return `${Number(a.slice(5, 7))}월`;
+  if (a === b) return md(a);
+  if (a.slice(0, 7) === b.slice(0, 7)) return `${md(a)}~${Number(b.slice(8))}일`;
+  return `${md(a)}~${md(b)}`;
+}

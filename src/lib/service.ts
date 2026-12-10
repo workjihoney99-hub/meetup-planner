@@ -3,7 +3,7 @@ import { customAlphabet } from "nanoid";
 import { randomUUID } from "node:crypto";
 import { getStore } from "./store";
 import { hashPin, hashSecret, newSecret, pinMatches, secretMatches } from "./auth";
-import { isValidLatLng, isValidMonth, midpoint, monthDates, recommendHotspots, roundCoord } from "./logic";
+import { isValidLatLng, isValidMonth, MAX_RANGE_DAYS, midpoint, monthDates, rangeDates, recommendHotspots, roundCoord } from "./logic";
 import { HOTSPOTS } from "./hotspots";
 import { DEFAULT_PURPOSE, isValidPurpose } from "./purposes";
 import type { LocationSource, Meeting, MeetingView, Participant } from "./types";
@@ -19,11 +19,21 @@ export async function createMeeting(input: unknown): Promise<{ meeting: Meeting;
   const b = (input ?? {}) as Record<string, unknown>;
   const title = typeof b.title === "string" ? b.title.trim() : "";
   if (!title || title.length > 50) throw new HttpError(400, "모임 이름은 1~50자로 입력해주세요.");
-  if (!isValidMonth(b.month)) throw new HttpError(400, "만날 달을 골라주세요.");
+  // 기간(start~end) 또는 예전 방식(한 달)
+  let dates: string[];
+  if (typeof b.start === "string" || typeof b.end === "string") {
+    dates = rangeDates(String(b.start), String(b.end));
+    if (dates.length === 0) throw new HttpError(400, "약속 기간을 다시 골라주세요.");
+    if (dates.length > MAX_RANGE_DAYS) throw new HttpError(400, `기간은 ${MAX_RANGE_DAYS}일까지 고를 수 있어요.`);
+  } else if (isValidMonth(b.month)) {
+    dates = monthDates(b.month);
+  } else {
+    throw new HttpError(400, "약속 기간을 골라주세요.");
+  }
   const purpose = isValidPurpose(b.purpose) ? b.purpose : DEFAULT_PURPOSE;
   const hostKey = newSecret();
   const m: Meeting = {
-    id: meetingId(), title, purpose, month: b.month, dates: monthDates(b.month),
+    id: meetingId(), title, purpose, month: dates[0].slice(0, 7), dates,
     timezone: "Asia/Seoul", createdAt: new Date().toISOString(),
     hostSecretHash: hashSecret(hostKey), finalDate: null, finalSpot: null,
   };
@@ -125,6 +135,16 @@ export async function saveLocation(meetingId: string, participantId: string, inp
     lng: roundCoord(b.lng as number, 3),
     areaLabel, source, updatedAt: new Date().toISOString(),
   });
+}
+
+/** 방장 링크로 들어왔을 때 열쇠가 맞는지 확인한다 */
+export async function verifyHost(meetingId: string, input: unknown) {
+  const b = (input ?? {}) as Record<string, unknown>;
+  const meeting = await getStore().getMeeting(meetingId);
+  if (!meeting) throw new HttpError(404, "모임을 찾을 수 없어요.");
+  if (!meeting.hostSecretHash || !secretMatches(b.hostKey, meeting.hostSecretHash)) {
+    throw new HttpError(403, "방장 링크가 맞지 않아요.");
+  }
 }
 
 /** 방장이 날짜·지역을 확정하거나 취소한다. 보낸 항목만 바뀐다 (null = 취소) */

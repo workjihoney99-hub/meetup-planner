@@ -3,7 +3,8 @@
 import { useState } from "react";
 import type { MeetingView } from "@/lib/types";
 import { api, saveIdentity, type Identity } from "@/lib/client";
-import { josa, monthLabel } from "@/lib/dates";
+import { josa } from "@/lib/dates";
+import { periodLabel } from "@/lib/logic";
 import { getPurpose } from "@/lib/purposes";
 import { Avatar, AvatarStack } from "./Avatars";
 import Icon from "./Icon";
@@ -42,7 +43,7 @@ export default function JoinForm({ meetingId, view, onJoined }: {
   return (
     <section className="flex flex-col pt-8">
       {busy && <TopProgress />}
-      <p className="text-sm font-medium text-slate-500">{monthLabel(meeting.month)} {purpose.label}에 초대받았어요</p>
+      <p className="text-sm font-medium text-slate-500">{periodLabel(meeting.dates)} {purpose.label}에 초대받았어요</p>
       <h1 className="title mt-2 text-[34px]">{meeting.title}</h1>
       <div className="mt-5 flex items-center gap-3">
         {names.length > 0 ? (

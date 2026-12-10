@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MeetingView } from "@/lib/types";
-import { api, ApiError, clearIdentity, loadIdentity, type Identity } from "@/lib/client";
-import { monthLabel } from "@/lib/dates";
+import { api, ApiError, clearIdentity, loadHostKey, loadIdentity, rememberMeeting, saveHostKey, type Identity } from "@/lib/client";
+import { periodLabel } from "@/lib/logic";
 import { getPurpose } from "@/lib/purposes";
 import JoinForm from "./JoinForm";
 import SharePanel from "./SharePanel";
@@ -22,13 +22,41 @@ const TABS: { id: Tab; label: string; next: string }[] = [
   { id: "result", label: "결과", next: "" },
 ];
 
-export default function MeetingApp({ id, justCreated }: { id: string; justCreated: boolean }) {
+export default function MeetingApp({ id, justCreated, hostParam }: { id: string; justCreated: boolean; hostParam?: string }) {
   const [view, setView] = useState<MeetingView | null>(null);
   const [error, setError] = useState("");
   const [me, setMe] = useState<Identity | null>(null);
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<Tab>("time");
   const [showShare, setShowShare] = useState(justCreated);
+  const [toast, setToast] = useState("");
+  const [hostVersion, setHostVersion] = useState(0);
+
+  // 방장 링크로 들어오면 열쇠를 확인해서 이 기기에 저장하고, 주소창에서는 지운다
+  useEffect(() => {
+    if (!hostParam) return;
+    window.history.replaceState(null, "", `/m/${id}`);
+    api.verifyHost(id, hostParam)
+      .then(() => {
+        saveHostKey(id, hostParam);
+        setHostVersion((v) => v + 1);
+        setToast("이 기기에서도 날짜와 동네를 확정할 수 있어요");
+      })
+      .catch(() => setToast("방장 링크가 맞지 않아요"));
+  }, [id, hostParam]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // 들어온 약속은 홈의 "내 약속" 목록에 남긴다
+  useEffect(() => {
+    if (!view) return;
+    const host = !!loadHostKey(id);
+    if (me || host) rememberMeeting({ id, title: view.meeting.title, period: periodLabel(view.meeting.dates), host });
+  }, [view, me, id, hostVersion]);
 
   const refresh = useCallback(async () => {
     try {
@@ -93,6 +121,11 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
         </button>
       </nav>
 
+      {toast && (
+        <div className="anim-rise fixed inset-x-0 top-4 z-50 flex justify-center px-4" role="status">
+          <p className="rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-lg">{toast}</p>
+        </div>
+      )}
       {showShare && <div className="mt-3"><SharePanel view={view} onClose={() => setShowShare(false)} /></div>}
 
       {!me ? (
@@ -100,7 +133,7 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
       ) : (
         <>
           <header className="pt-6">
-            <p className="text-sm font-medium text-slate-500">{monthLabel(meeting.month)} {purpose.label}</p>
+            <p className="text-sm font-medium text-slate-500">{periodLabel(meeting.dates)} {purpose.label}</p>
             <h1 className="title mt-1 text-[30px]">{meeting.title}</h1>
             <div className="mt-4 flex items-center gap-3">
               <AvatarStack names={participants.map((p) => p.name)} size={30} max={6} />
@@ -132,7 +165,7 @@ export default function MeetingApp({ id, justCreated }: { id: string; justCreate
           <div key={tab} className="anim-rise pt-6">
             {tab === "time" && <DateTab view={view} me={me} onSaved={refresh} />}
             {tab === "place" && <PlaceTab view={view} me={me} onSaved={refresh} />}
-            {tab === "result" && <ResultTab view={view} onShare={() => setShowShare(true)} onSaved={refresh} />}
+            {tab === "result" && <ResultTab key={hostVersion} view={view} onShare={() => setShowShare(true)} onSaved={refresh} />}
           </div>
 
           <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-paper via-paper to-paper/0 pt-6">

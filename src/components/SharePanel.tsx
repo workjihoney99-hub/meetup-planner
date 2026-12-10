@@ -2,14 +2,38 @@
 
 import { useState } from "react";
 import type { MeetingView } from "@/lib/types";
-import { meetingUrl } from "@/lib/client";
+import { hostUrl, loadHostKey, meetingUrl } from "@/lib/client";
+import { periodLabel } from "@/lib/logic";
+import { useEffect } from "react";
 import { loadKakaoShare } from "@/lib/kakao";
-import { monthLabel } from "@/lib/dates";
 
 export default function SharePanel({ view, onClose }: { view: MeetingView; onClose: () => void }) {
   const [msg, setMsg] = useState("");
   const url = meetingUrl(view.meeting.id);
-  const period = monthLabel(view.meeting.month);
+  const period = periodLabel(view.meeting.dates);
+  const [hostKey, setHostKey] = useState<string | null>(null);
+  const [hostMsg, setHostMsg] = useState("");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHostKey(loadHostKey(view.meeting.id));
+  }, [view.meeting.id]);
+
+  async function sendHostLink() {
+    if (!hostKey) return;
+    const link = hostUrl(view.meeting.id, hostKey);
+    try {
+      const Kakao = await loadKakaoShare();
+      Kakao.Share.sendDefault({
+        objectType: "text",
+        text: `[방장 링크] ${view.meeting.title}\n나만 열어주세요. 다른 기기에서도 날짜와 동네를 확정할 수 있어요.`,
+        link: { mobileWebUrl: link, webUrl: link },
+        buttonTitle: "방장으로 열기",
+      });
+    } catch {
+      await navigator.clipboard.writeText(link).catch(() => {});
+      setHostMsg("방장 링크를 복사했어요. 나에게만 보내두세요.");
+    }
+  }
 
   async function copy() {
     try {
@@ -50,6 +74,22 @@ export default function SharePanel({ view, onClose }: { view: MeetingView; onClo
         <span className="shrink-0 text-sm font-semibold">복사</span>
       </button>
       <button className="btn-kakao" onClick={kakao}>카카오톡으로 보내기</button>
+      {hostKey && (
+        <div className="mt-2 border-t border-line pt-4">
+          <p className="font-semibold">방장 링크</p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-500">
+            다른 폰이나 PC에서도 확정하려면 이 링크를 카톡 나와의 채팅에 보내두세요. 친구에게는 보내지 마세요.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button className="flex-1 rounded-xl bg-slate-100 py-3 text-sm font-semibold" onClick={sendHostLink}>나에게 보내기</button>
+            <button className="flex-1 rounded-xl bg-slate-100 py-3 text-sm font-semibold"
+              onClick={() => navigator.clipboard.writeText(hostUrl(view.meeting.id, hostKey)).then(() => setHostMsg("방장 링크를 복사했어요. 나에게만 보내두세요."), () => {})}>
+              복사
+            </button>
+          </div>
+          {hostMsg && <p className="mt-2 text-[13px] text-slate-500">{hostMsg}</p>}
+        </div>
+      )}
       {msg ? <p className="-mt-1 text-center text-[13px] text-slate-500">{msg}</p> : (
         <button className="-mt-1 text-[13px] text-slate-400" onClick={onClose}>나중에 할게요</button>
       )}

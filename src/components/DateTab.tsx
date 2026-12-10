@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MeetingView, SlotKey } from "@/lib/types";
 import { api, type Identity } from "@/lib/client";
-import { countByDate, dateLabel } from "@/lib/logic";
+import { countByDate, dateLabel, monthDates, monthsOf, periodLabel } from "@/lib/logic";
 import { dayLabel, todayKST, weekday, weekdayLong } from "@/lib/dates";
 import { AvatarStack } from "./Avatars";
 
@@ -69,8 +69,16 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
     commit(next);
   }
 
-  const lead = weekday(meeting.dates[0]);
-  const cells: (string | null)[] = [...Array(lead).fill(null), ...meeting.dates];
+  // 기간이 여러 달에 걸치면 달마다 따로 그린다. 기간 밖 날짜는 흐리게만 보여준다
+  const inPeriod = new Set(meeting.dates);
+  const months = monthsOf(meeting.dates).map((m) => {
+    const ds = monthDates(m);
+    const all = [...Array(weekday(ds[0])).fill(null), ...ds] as (string | null)[];
+    // 기간 날짜가 하나도 없는 주(줄)는 빼서 달력을 짧게 만든다
+    const rows: (string | null)[][] = [];
+    for (let i = 0; i < all.length; i += 7) rows.push(all.slice(i, i + 7));
+    return { m, cells: rows.filter((r) => r.some((d) => d && inPeriod.has(d))).flat() };
+  });
 
   const best = Math.max(0, ...counts.values());
 
@@ -124,15 +132,15 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
       </div>
 
       <div className="card mt-4 select-none px-3 pb-4 pt-4">
-        <div className="mb-2 flex items-baseline justify-between px-2">
-          <p className="text-[17px] font-bold">{Number(meeting.month.slice(5))}월</p>
+        <div className="flex items-baseline justify-between px-2">
+          <p className="text-[15px] font-semibold text-slate-600">{periodLabel(meeting.dates)}</p>
           <p className="text-[13px] text-slate-500" aria-live="polite">
             {mode === "all"
               ? <><span className="mr-1 inline-block h-2 w-2 rounded-full bg-accent align-middle" /> 모두 되는 날</>
               : status === "saving" ? "저장 중" : status === "error" ? <span className="text-rose-600">저장하지 못했어요</span> : `${mine.size}일 골랐어요`}
           </p>
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-[13px]">
+        <div className="sticky top-[49px] z-10 mt-2 grid grid-cols-7 gap-1 bg-white text-center text-[13px]">
           {WEEK.map((w, i) => (
             <button key={w} type="button" onClick={() => toggleWeekday(i)} disabled={mode === "all"}
               className={`rounded-lg py-1.5 font-medium ${i === 0 ? "text-rose-500" : i === 6 ? "text-sky-600" : "text-slate-500"} ${mode === "mine" ? "hover:bg-slate-100" : ""}`}
@@ -141,25 +149,33 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
             </button>
           ))}
         </div>
-        <div className="mt-1 grid grid-cols-7 gap-1">
-          {cells.map((d, i) => {
-            if (!d) return <div key={`e${i}`} />;
-            const c = cell(d);
-            return (
-              <button key={d} type="button" onClick={() => toggleDate(d)} style={c.style}
-                disabled={mode === "mine" && !selectable(d)} aria-pressed={mode === "mine" ? mine.has(d) : undefined}
-                aria-label={dateLabel(d)}
-                className={`tnum relative flex aspect-square flex-col items-center justify-center rounded-xl text-[15px] transition active:scale-95 ${c.className}`}>
-                {Number(d.slice(8))}
-                {c.dots > 0 && (
-                  <span className="absolute bottom-[18%] flex gap-[3px]">
-                    {Array.from({ length: c.dots }, (_, k) => <span key={k} className={`h-1 w-1 rounded-full ${c.dotClass}`} />)}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        {months.map(({ m, cells }) => (
+          <div key={m} className="mt-3">
+            <p className="mb-1.5 px-2 text-[17px] font-bold">{Number(m.slice(5))}월</p>
+            <div className="grid grid-cols-7 gap-1">
+              {cells.map((d, i) => {
+                if (!d) return <div key={`e${i}`} />;
+                if (!inPeriod.has(d)) {
+                  return <div key={d} className="tnum flex aspect-square items-center justify-center text-[15px] text-slate-200">{Number(d.slice(8))}</div>;
+                }
+                const c = cell(d);
+                return (
+                  <button key={d} type="button" onClick={() => toggleDate(d)} style={c.style}
+                    disabled={mode === "mine" && !selectable(d)} aria-pressed={mode === "mine" ? mine.has(d) : undefined}
+                    aria-label={dateLabel(d)}
+                    className={`tnum relative flex aspect-square flex-col items-center justify-center rounded-xl text-[15px] transition active:scale-95 ${c.className}`}>
+                    {Number(d.slice(8))}
+                    {c.dots > 0 && (
+                      <span className="absolute bottom-[18%] flex gap-[3px]">
+                        {Array.from({ length: c.dots }, (_, k) => <span key={k} className={`h-1 w-1 rounded-full ${c.dotClass}`} />)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
         {mode === "mine" && <p className="mt-3 px-2 text-[13px] text-slate-400">점 하나가 친구 한 명이에요.</p>}
       </div>
 

@@ -50,6 +50,34 @@ export function saveHostKey(meetingId: string, key: string) {
   localStorage.setItem(hostKeyName(meetingId), key);
 }
 
+/** 이 기기에서 만들었거나 참여한 약속 목록 (로그인 없이 기기에만 저장) */
+export interface SavedMeeting { id: string; title: string; period: string; host: boolean; visitedAt: number }
+const LIST_KEY = "meetup:list";
+export function loadMyMeetings(): SavedMeeting[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(LIST_KEY) ?? "[]") as SavedMeeting[];
+    return Array.isArray(list) ? list.sort((a, b) => b.visitedAt - a.visitedAt) : [];
+  } catch {
+    return [];
+  }
+}
+export function rememberMeeting(m: Omit<SavedMeeting, "visitedAt">) {
+  try {
+    const rest = loadMyMeetings().filter((x) => x.id !== m.id);
+    const prev = loadMyMeetings().find((x) => x.id === m.id);
+    const next = [{ ...m, host: m.host || !!prev?.host, visitedAt: Date.now() }, ...rest].slice(0, 30);
+    localStorage.setItem(LIST_KEY, JSON.stringify(next));
+  } catch {}
+}
+export function forgetMeeting(id: string) {
+  try { localStorage.setItem(LIST_KEY, JSON.stringify(loadMyMeetings().filter((x) => x.id !== id))); } catch {}
+}
+
+/** 방장 링크: 이 링크를 연 기기도 확정할 수 있다 */
+export function hostUrl(meetingId: string, key: string) {
+  return `${meetingUrl(meetingId)}?host=${encodeURIComponent(key)}`;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -71,6 +99,8 @@ export const api = {
     call(`/api/meetings/${id}/participants/${me.participantId}/availability`, {
       method: "PUT", body: JSON.stringify({ secret: me.secret, slots }),
     }),
+  verifyHost: (id: string, hostKey: string) =>
+    call(`/api/meetings/${id}/host`, { method: "POST", body: JSON.stringify({ hostKey }) }),
   setFinal: (id: string, hostKey: string, change: { date?: string | null; spot?: string | null }) =>
     call(`/api/meetings/${id}/final`, { method: "PUT", body: JSON.stringify({ hostKey, ...change }) }),
   saveLocation: (id: string, me: Identity, loc: MyLocation | null) =>

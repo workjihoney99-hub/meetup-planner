@@ -64,3 +64,18 @@ describe("위치", () => {
     expect(recommendHotspots([], HOTSPOTS)).toEqual([]);
   });
 });
+
+import { periodLabel, rangeDates, monthsOf } from "../logic";
+describe("약속 기간", () => {
+  it("시작~끝 날짜 (달·해 넘김 포함)", () => {
+    const d = rangeDates("2026-12-30", "2027-01-02");
+    expect(d).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(rangeDates("2026-12-05", "2026-12-01")).toEqual([]);
+    expect(monthsOf(d)).toEqual(["2026-12", "2027-01"]);
+  });
+  it("기간 이름", () => {
+    expect(periodLabel(monthDates("2026-12"))).toBe("12월");
+    expect(periodLabel(rangeDates("2026-12-15", "2026-12-31"))).toBe("12월 15일~31일");
+    expect(periodLabel(rangeDates("2026-12-15", "2027-01-10"))).toBe("12월 15일~1월 10일");
+  });
+});

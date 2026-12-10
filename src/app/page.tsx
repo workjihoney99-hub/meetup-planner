@@ -3,13 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { josa, monthLabel, todayKST, upcomingMonths, weekday } from "@/lib/dates";
-import { monthDates } from "@/lib/logic";
-import { saveHostKey } from "@/lib/client";
+import { monthDates, periodLabel, rangeDates } from "@/lib/logic";
+import { forgetMeeting, loadMyMeetings, rememberMeeting, saveHostKey, type SavedMeeting } from "@/lib/client";
 import { PURPOSES, getPurpose } from "@/lib/purposes";
 import Icon from "@/components/Icon";
 import { AvatarStack } from "@/components/Avatars";
 import Sheet from "@/components/Sheet";
 import { MeetingSkeleton } from "@/components/Skeleton";
+import RangePicker, { addDays } from "@/components/RangePicker";
+import Link from "next/link";
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 const SAMPLE = ["지헌", "민수", "영희", "수진", "태호"];
@@ -37,7 +39,10 @@ export default function Home() {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [months, setMonths] = useState<string[]>([]);
-  const [month, setMonth] = useState("");
+  const [today, setToday] = useState("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [mine, setMine] = useState<SavedMeeting[]>([]);
   const [purpose, setPurpose] = useState(PURPOSES[0].id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,31 +50,37 @@ export default function Home() {
 
   // 이번 달은 방문할 때마다 브라우저에서 계산한다
   useEffect(() => {
-    const list = upcomingMonths(todayKST(), 6);
+    const t = todayKST();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMonths(list);
-    setMonth(list[0]);
+    setToday(t);
+    setMonths(upcomingMonths(t, 6));
+    setStart(t);
+    setEnd(addDays(t, 27));
+    setMine(loadMyMeetings());
   }, []);
 
   const p = getPurpose(purpose);
+  const month = start.slice(0, 7);
   const m = month ? Number(month.slice(5)) : 0;
   const autoTitle = month ? `${m}월 ${p.label}` : p.label;
+  const period = start && end ? periodLabel(rangeDates(start, end)) : "";
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!month) return;
+    if (!start || !end) return;
     setBusy(true);
     window.scrollTo({ top: 0 });
     try {
       const res = await fetch("/api/meetings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: title.trim() || autoTitle, month, purpose }),
+        body: JSON.stringify({ title: title.trim() || autoTitle, start, end, purpose }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "모임을 만들지 못했어요.");
       saveHostKey(data.id, data.hostKey);
+      rememberMeeting({ id: data.id, title: title.trim() || autoTitle, period, host: true });
       router.push(`/m/${data.id}?created=1`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "모임을 만들지 못했어요.");
@@ -79,7 +90,8 @@ export default function Home() {
 
   const dates = month ? monthDates(month) : [];
   const cells: (string | null)[] = dates.length ? [...Array(weekday(dates[0])).fill(null), ...dates] : [];
-  const best = dates.reduce<string | null>((b, d) => (b === null || sampleCount(d) > sampleCount(b) ? d : b), null);
+  const inRange = dates.filter((d) => d >= start && d <= end);
+  const best = inRange.reduce<string | null>((b, d) => (b === null || sampleCount(d) > sampleCount(b) ? d : b), null);
 
   // 만들기를 누르면 바로 다음 화면의 뼈대로 바꿔서 기다림이 느껴지지 않게 한다
   if (busy) return <MeetingSkeleton />;
@@ -87,19 +99,9 @@ export default function Home() {
   return (
     <main className="flex flex-col">
       {sheet === "month" && (
-        <Sheet title="몇 월에 만날까요?" onClose={() => setSheet(null)}>
-          <div className="grid grid-cols-3 gap-2">
-            {months.map((x, i) => {
-              const on = x === month;
-              return (
-                <button key={x} onClick={() => { setMonth(x); setSheet(null); }} aria-pressed={on}
-                  className={`flex flex-col items-start rounded-2xl px-4 py-3.5 text-left transition active:scale-[0.97] ${on ? "bg-ink text-white" : "bg-slate-100 hover:bg-slate-200"}`}>
-                  <span className={`text-[13px] ${on ? "text-white/60" : "text-slate-500"}`}>{i === 0 ? "이번 달" : i === 1 ? "다음 달" : x.slice(0, 4)}</span>
-                  <span className="tnum text-[22px] font-bold tracking-[-0.03em]">{Number(x.slice(5))}월</span>
-                </button>
-              );
-            })}
-          </div>
+        <Sheet title="언제 사이에 만날까요?" onClose={() => setSheet(null)}>
+          <RangePicker today={today} months={months.slice(0, 4)} start={start} end={end}
+            onDone={(s1, e1) => { setStart(s1); setEnd(e1); setSheet(null); }} />
         </Sheet>
       )}
       {sheet === "purpose" && (
@@ -127,7 +129,30 @@ export default function Home() {
         <span className="text-[19px] font-extrabold tracking-[-0.05em]">모여라</span>
       </nav>
 
-      <section className="pt-8">
+      {mine.length > 0 && (
+        <section className="mt-4">
+          <h2 className="text-[19px] font-bold tracking-[-0.03em]">내 약속</h2>
+          <ul className="mt-2 divide-y divide-line">
+            {mine.slice(0, 6).map((x) => (
+              <li key={x.id} className="flex items-center gap-2">
+                <Link href={`/m/${x.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{x.title}</span>
+                    <span className="block text-[13px] text-slate-500">{x.period}{x.host && <span className="ml-1.5 text-indigo-600">내가 만든 약속</span>}</span>
+                  </span>
+                  <Icon name="arrowRight" size={18} className="shrink-0 text-slate-400" />
+                </Link>
+                <button aria-label={`${x.title} 목록에서 지우기`} className="rounded-full p-2 text-slate-300 hover:bg-slate-100 hover:text-slate-500"
+                  onClick={() => { forgetMeeting(x.id); setMine(loadMyMeetings()); }}>
+                  <Icon name="close" size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className={mine.length > 0 ? "pt-14" : "pt-8"}>
         <h1 className="text-[34px] font-bold leading-[1.18] tracking-[-0.04em]">
           약속 잡기,<br />링크 하나면 돼요
         </h1>
@@ -138,8 +163,8 @@ export default function Home() {
 
       <form onSubmit={submit} className="card mt-8 flex flex-col p-6">
         <p className="text-[26px] font-bold leading-[1.55] tracking-[-0.035em]">
-          {month ? <Blank label="만날 달" text={`${m}월`} onClick={() => setSheet("month")} /> : <span className="skel inline-block h-8 w-16 align-middle" />}
-          에<br />
+          {period ? <Blank label="약속 기간" text={period} onClick={() => setSheet("month")} /> : <span className="skel inline-block h-8 w-40 align-middle" />}
+          <br />중에{" "}
           <Blank label="모임 종류" text={p.label} onClick={() => setSheet("purpose")} />
           <span>{josa(p.label, "을를").slice(p.label.length)}</span><br />
           잡아볼게요
@@ -149,7 +174,7 @@ export default function Home() {
         <input id="title" className="input" maxLength={50} placeholder={autoTitle} value={title} onChange={(e) => setTitle(e.target.value)} />
 
         {error && <p className="mt-3 text-sm text-rose-600" role="alert">{error}</p>}
-        <button className="btn-cta mt-5" disabled={busy || !month}>{busy ? "만드는 중" : "링크 만들기"}</button>
+        <button className="btn-cta mt-5" disabled={busy || !start}>{busy ? "만드는 중" : "링크 만들기"}</button>
         <p className="mt-3 text-center text-[13px] text-slate-500">가입 없이 바로 시작해요</p>
       </form>
 
@@ -166,7 +191,7 @@ export default function Home() {
             {WEEK.map((w) => <span key={w} className="pb-1 text-white/50">{w}</span>)}
             {cells.map((d, i) => {
               if (!d) return <span key={`e${i}`} />;
-              const c = sampleCount(d);
+              const c = d >= start && d <= end ? sampleCount(d) : 0;
               const top = d === best;
               return (
                 <span key={d} className={`tnum flex aspect-square items-center justify-center rounded-xl ${top ? "bg-accent font-bold" : ""}`}
