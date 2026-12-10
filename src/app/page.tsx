@@ -10,7 +10,7 @@ import Icon from "@/components/Icon";
 import { AvatarStack } from "@/components/Avatars";
 import Sheet from "@/components/Sheet";
 import { MeetingSkeleton } from "@/components/Skeleton";
-import RangePicker, { addDays } from "@/components/RangePicker";
+import MonthRangePicker from "@/components/RangePicker";
 import Link from "next/link";
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
@@ -39,7 +39,6 @@ export default function Home() {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [months, setMonths] = useState<string[]>([]);
-  const [today, setToday] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [mine, setMine] = useState<SavedMeeting[]>([]);
@@ -52,18 +51,16 @@ export default function Home() {
   useEffect(() => {
     const t = todayKST();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setToday(t);
     setMonths(upcomingMonths(t, 6));
-    setStart(t);
-    setEnd(addDays(t, 27));
+    setStart(`${t.slice(0, 7)}-01`);
+    setEnd(monthDates(t.slice(0, 7)).at(-1)!);
     setMine(loadMyMeetings());
   }, []);
 
   const p = getPurpose(purpose);
   const month = start.slice(0, 7);
-  const m = month ? Number(month.slice(5)) : 0;
-  const autoTitle = month ? `${m}월 ${p.label}` : p.label;
   const period = start && end ? periodLabel(rangeDates(start, end)) : "";
+  const autoTitle = period ? `${period.replace(/월~(\d+)월$/, "~$1월")} ${p.label}` : p.label;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -99,9 +96,9 @@ export default function Home() {
   return (
     <main className="flex flex-col">
       {sheet === "month" && (
-        <Sheet title="언제 사이에 만날까요?" onClose={() => setSheet(null)}>
-          <RangePicker today={today} months={months.slice(0, 4)} start={start} end={end}
-            onDone={(s1, e1) => { setStart(s1); setEnd(e1); setSheet(null); }} />
+        <Sheet title="몇 월에 만날까요?" onClose={() => setSheet(null)}>
+          <MonthRangePicker months={months} start={start.slice(0, 7)} end={end.slice(0, 7)}
+            onDone={(a, b) => { setStart(`${a}-01`); setEnd(monthDates(b).at(-1)!); setSheet(null); }} />
         </Sheet>
       )}
       {sheet === "purpose" && (
@@ -163,8 +160,8 @@ export default function Home() {
 
       <form onSubmit={submit} className="card mt-8 flex flex-col p-6">
         <p className="text-[26px] font-bold leading-[1.55] tracking-[-0.035em]">
-          {period ? <Blank label="약속 기간" text={period} onClick={() => setSheet("month")} /> : <span className="skel inline-block h-8 w-40 align-middle" />}
-          <br />중에{" "}
+          {period ? <Blank label="만날 달" text={period} onClick={() => setSheet("month")} /> : <span className="skel inline-block h-8 w-40 align-middle" />}
+          {" "}중에<br />
           <Blank label="모임 종류" text={p.label} onClick={() => setSheet("purpose")} />
           <span>{josa(p.label, "을를").slice(p.label.length)}</span><br />
           잡아볼게요

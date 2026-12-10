@@ -76,6 +76,7 @@ describe("약속 기간", () => {
   it("기간 이름", () => {
     expect(periodLabel(monthDates("2026-12"))).toBe("12월");
     expect(periodLabel(rangeDates("2026-12-15", "2026-12-31"))).toBe("12월 15일~31일");
+    expect(periodLabel(rangeDates("2026-12-01", "2027-02-28"))).toBe("12월~2월");
     expect(periodLabel(rangeDates("2026-12-15", "2027-01-10"))).toBe("12월 15일~1월 10일");
   });
 });

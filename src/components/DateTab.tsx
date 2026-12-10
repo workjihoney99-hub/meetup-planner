@@ -133,7 +133,7 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
 
       <div className="card mt-4 select-none px-3 pb-4 pt-4">
         <div className="flex items-baseline justify-between px-2">
-          <p className="text-[15px] font-semibold text-slate-600">{periodLabel(meeting.dates)}</p>
+          <p className="text-[17px] font-bold">{periodLabel(meeting.dates)}</p>
           <p className="text-[13px] text-slate-500" aria-live="polite">
             {mode === "all"
               ? <><span className="mr-1 inline-block h-2 w-2 rounded-full bg-accent align-middle" /> 모두 되는 날</>
@@ -151,7 +151,7 @@ export default function DateTab({ view, me, onSaved }: { view: MeetingView; me: 
         </div>
         {months.map(({ m, cells }) => (
           <div key={m} className="mt-3">
-            <p className="mb-1.5 px-2 text-[17px] font-bold">{Number(m.slice(5))}월</p>
+            {months.length > 1 && <p className="mb-1.5 px-2 text-[17px] font-bold">{Number(m.slice(5))}월</p>}
             <div className="grid grid-cols-7 gap-1">
               {cells.map((d, i) => {
                 if (!d) return <div key={`e${i}`} />;

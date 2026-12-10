@@ -132,7 +132,9 @@ export function periodLabel(dates: string[]): string {
   const a = dates[0], b = dates[dates.length - 1];
   const md = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`;
   const months = monthsOf(dates);
-  if (months.length === 1 && dates.length === monthDates(months[0]).length) return `${Number(a.slice(5, 7))}월`;
+  const mo = (m: string) => `${Number(m.slice(5, 7))}월`;
+  const fullMonths = a.endsWith("-01") && b === monthDates(months[months.length - 1]).at(-1);
+  if (fullMonths) return months.length === 1 ? mo(months[0]) : `${mo(months[0])}~${mo(months[months.length - 1])}`;
   if (a === b) return md(a);
   if (a.slice(0, 7) === b.slice(0, 7)) return `${md(a)}~${Number(b.slice(8))}일`;
   return `${md(a)}~${md(b)}`;
