@@ -13,9 +13,8 @@ import PlaceSearch from "@/components/PlaceSearch";
 import type { CandidatePlace, PlaceMode } from "@/lib/types";
 
 const PLACE_MODES: { id: PlaceMode; blank: string; title: string; desc: string }[] = [
-  { id: "recommend", blank: "추천받을래요", title: "추천받기", desc: "친구들 출발지를 모아서 모두가 오기 편한 동네를 찾아요" },
+  { id: "recommend", blank: "아직이에요", title: "아직 안 정했어요", desc: "친구들 출발지로 모두가 오기 편한 동네를 추천하고, 그중에서 투표해요" },
   { id: "fixed", blank: "정해뒀어요", title: "이미 정했어요", desc: "가게나 역을 넣어두면 친구들은 날짜만 골라요" },
-  { id: "vote", blank: "투표할래요", title: "후보 중에 투표", desc: "2~5곳을 넣으면 친구들이 가고 싶은 곳에 투표해요" },
 ];
 import { MeetingSkeleton } from "@/components/Skeleton";
 import MonthRangePicker from "@/components/RangePicker";
@@ -77,7 +76,6 @@ export default function Home() {
     setError("");
     if (!start || !end) return;
     if (placeMode === "fixed" && places.length !== 1) return setError("정해둔 장소를 검색해서 넣어주세요.");
-    if (placeMode === "vote" && places.length < 2) return setError("투표할 장소 후보를 2곳 이상 넣어주세요.");
     setBusy(true);
     window.scrollTo({ top: 0 });
     try {
@@ -204,7 +202,7 @@ export default function Home() {
 
         {placeMode !== "recommend" && (
           <div className="mt-6">
-            <p className="label">{placeMode === "fixed" ? "만날 장소" : "장소 후보"}</p>
+            <p className="label">만날 장소</p>
             <PlaceSearch places={places} onChange={(n) => { setPlaces(n); setError(""); }} single={placeMode === "fixed"} />
           </div>
         )}

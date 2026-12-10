@@ -230,7 +230,7 @@ export default function PlaceTab({ view, me, onSaved }: { view: MeetingView; me:
             {midInfo?.region && midInfo.station && <p className="text-sm text-white/60">{midInfo.region}</p>}
             {view.hotspots.length > 0 && (
               <p className="mt-4 border-t border-white/15 pt-4 text-sm text-white/80">
-                실제로 만나기 좋은 동네는 {ieyo(view.hotspots.map((h) => h.name).join(", "))}. 결과에서 가게까지 볼 수 있어요.
+                추천 동네는 {ieyo(view.hotspots.map((h) => h.name).join(", "))}. 다음 단계에서 가고 싶은 곳에 투표해요.
               </p>
             )}
           </>

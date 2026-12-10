@@ -88,7 +88,7 @@ export default function PlaceSearch({ places, onChange, single }: {
         </ul>
       ))}
       {error && <p className="px-1 text-sm text-slate-500">{error}</p>}
-      {!single && <p className="px-1 text-[13px] text-slate-400">후보는 2~{MAX_CANDIDATES}곳 넣을 수 있어요.</p>}
+      {!single && <p className="px-1 text-[13px] text-slate-400">후보는 {MAX_CANDIDATES}곳까지 넣을 수 있어요.</p>}
     </div>
   );
 }

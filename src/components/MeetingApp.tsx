@@ -23,12 +23,12 @@ type Tab = "time" | "place" | "vote" | "result";
 const TAB_INFO: Record<Tab, { label: string; next: string }> = {
   time: { label: "날짜", next: "" },
   place: { label: "출발지", next: "출발지 정하러 가기" },
-  vote: { label: "장소 투표", next: "장소 투표하러 가기" },
+  vote: { label: "투표", next: "장소 투표하러 가기" },
   result: { label: "결과", next: "결과 보기" },
 };
 /** 장소 방식에 따라 단계가 달라진다: 정해둔 곳이면 출발지 단계가 없다 */
 function tabsFor(mode: PlaceMode): Tab[] {
-  return mode === "fixed" ? ["time", "result"] : mode === "vote" ? ["time", "vote", "result"] : ["time", "place", "result"];
+  return mode === "fixed" ? ["time", "result"] : mode === "vote" ? ["time", "vote", "result"] : ["time", "place", "vote", "result"];
 }
 
 export default function MeetingApp({ id, justCreated, hostParam }: { id: string; justCreated: boolean; hostParam?: string }) {

@@ -45,7 +45,7 @@ export default function HotspotCard({ spot, rank, open, onToggle, myLoc, highlig
     <div className={`card overflow-hidden p-0 ${highlight ? "ring-2 ring-accent" : ""}`}>
       <button className="flex w-full items-center gap-4 px-5 py-4 text-left" onClick={onToggle} aria-expanded={open}>
         {rank !== undefined && (
-          <span className={`tnum flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${rank === 1 ? "bg-accent text-white" : "bg-slate-100 text-slate-500"}`}>{rank}</span>
+          <span className={`tnum flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold bg-slate-100 text-slate-500`}>{rank}</span>
         )}
         <span className="min-w-0 flex-1">
           <span className="block text-[17px] font-bold tracking-[-0.02em]">{spot.name}</span>

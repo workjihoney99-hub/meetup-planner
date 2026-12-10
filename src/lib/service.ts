@@ -20,10 +20,15 @@ export const MAX_CANDIDATES = 5;
 const placeId = customAlphabet("23456789abcdefghijkmnpqrstuvwxyz", 8);
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+/** 투표할 수 있는 후보 id: 방장이 넣은 장소 + (추천 방식이면) 추천 동네 "spot:이름" */
+export function validVoteIds(meeting: Meeting): string[] {
+  const ids = meeting.places.map((x) => x.id);
+  return meeting.placeMode === "recommend" ? [...ids, ...HOTSPOTS.map((h) => `spot:${h.name}`)] : ids;
+}
+
 /** 장소 방식과 후보를 검사해서 깨끗한 값으로 돌려준다 */
 function parsePlaces(modeIn: unknown, placesIn: unknown): { placeMode: PlaceMode; places: CandidatePlace[] } {
   const placeMode = PLACE_MODES.includes(modeIn as PlaceMode) ? (modeIn as PlaceMode) : "recommend";
-  if (placeMode === "recommend") return { placeMode, places: [] };
   const raw = Array.isArray(placesIn) ? placesIn : [];
   const seen = new Set<string>();
   const places: CandidatePlace[] = [];
@@ -41,6 +46,7 @@ function parsePlaces(modeIn: unknown, placesIn: unknown): { placeMode: PlaceMode
       url: /^https?:\/\/place\.map\.kakao\.com\//.test(url) ? url : "",
     });
   }
+  if (placeMode === "recommend") return { placeMode, places };
   if (placeMode === "fixed" && places.length !== 1) throw new HttpError(400, "정해둔 장소를 하나 골라주세요.");
   if (placeMode === "vote" && places.length < 2) throw new HttpError(400, "투표할 장소 후보를 2곳 이상 넣어주세요.");
   return { placeMode, places };
@@ -80,9 +86,9 @@ export async function getMeetingView(id: string): Promise<MeetingView> {
   if (!meeting) throw new HttpError(404, "모임을 찾을 수 없어요.");
   const [participants, avail, locs, votes] = await Promise.all([
     store.listParticipants(id), store.listAvailabilities(id), store.listLocations(id),
-    meeting.placeMode === "vote" ? store.listVotes(id) : Promise.resolve([]),
+    meeting.placeMode !== "fixed" ? store.listVotes(id) : Promise.resolve([]),
   ]);
-  const placeIds = new Set(meeting.places.map((x) => x.id));
+  const placeIds = new Set(validVoteIds(meeting));
   const votesBy = new Map<string, string[]>();
   for (const v of votes) if (placeIds.has(v.placeId)) votesBy.set(v.participantId, [...(votesBy.get(v.participantId) ?? []), v.placeId]);
   const slotsBy = new Map<string, string[]>();
@@ -91,8 +97,8 @@ export async function getMeetingView(id: string): Promise<MeetingView> {
   const { hostSecretHash: _hidden, ...publicMeeting } = meeting;
   void _hidden;
   const finalPlace = meeting.placeMode === "fixed" ? meeting.places[0] ?? null
-    : meeting.placeMode === "vote" ? meeting.places.find((x) => x.id === meeting.finalSpot) ?? null : null;
-  const spot = meeting.placeMode === "recommend" && meeting.finalSpot ? HOTSPOTS.find((h) => h.name === meeting.finalSpot) : undefined;
+    : meeting.places.find((x) => x.id === meeting.finalSpot) ?? null;
+  const spot = meeting.placeMode === "recommend" && meeting.finalSpot && !finalPlace ? HOTSPOTS.find((h) => h.name === meeting.finalSpot) : undefined;
   return {
     meeting: publicMeeting,
     finalPlace,
@@ -203,7 +209,7 @@ export async function setFinal(meetingId: string, input: unknown) {
   }
   if ("spot" in b) {
     if (b.spot !== null) {
-      const ok = meeting.placeMode === "recommend" ? HOTSPOTS.some((h) => h.name === b.spot) : meeting.places.some((x) => x.id === b.spot);
+      const ok = meeting.places.some((x) => x.id === b.spot) || (meeting.placeMode === "recommend" && HOTSPOTS.some((h) => h.name === b.spot));
       if (!ok) throw new HttpError(400, "후보에 없는 장소예요.");
     }
     finalSpot = b.spot as string | null;
@@ -216,8 +222,8 @@ export async function saveVotes(meetingId: string, participantId: string, input:
   const b = (input ?? {}) as Record<string, unknown>;
   await authorize(meetingId, participantId, b.secret);
   const meeting = (await getStore().getMeeting(meetingId))!;
-  if (meeting.placeMode !== "vote") throw new HttpError(400, "장소 투표가 없는 약속이에요.");
-  const valid = new Set(meeting.places.map((x) => x.id));
+  if (meeting.placeMode === "fixed") throw new HttpError(400, "장소가 정해진 약속이에요.");
+  const valid = new Set(validVoteIds(meeting));
   const ids = Array.isArray(b.placeIds) ? [...new Set(b.placeIds)].filter((x): x is string => typeof x === "string" && valid.has(x)) : [];
   await getStore().replaceVotes(participantId, ids);
 }
@@ -233,7 +239,7 @@ export async function updatePlaces(meetingId: string, input: unknown) {
   }
   const { placeMode, places } = parsePlaces(b.placeMode, b.places);
   // 방식이 바뀌었거나 확정한 후보가 빠졌으면 장소 확정을 푼다
-  const keep = meeting.placeMode === placeMode && (placeMode === "recommend" || places.some((x) => x.id === meeting.finalSpot));
+  const keep = meeting.placeMode === placeMode && (places.some((x) => x.id === meeting.finalSpot) || (placeMode === "recommend" && HOTSPOTS.some((h) => h.name === meeting.finalSpot)));
   await store.updateMeetingPlaces(meetingId, { placeMode, places, finalSpot: keep ? meeting.finalSpot : null });
 }
 
