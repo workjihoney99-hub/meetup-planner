@@ -127,8 +127,10 @@ export function monthsOf(dates: string[]): string[] {
 }
 
 /** 기간 이름: 한 달 전체면 "12월", 아니면 "12월 15일~1월 10일" */
-export function periodLabel(dates: string[]): string {
+export function periodLabel(dates: string[], thisYear?: string): string {
   if (dates.length === 0) return "";
+  // 올해가 아니면 앞에 연도를 붙인다 ("2027년 7월~8월")
+  if (thisYear && dates[0].slice(0, 4) !== thisYear) return `${dates[0].slice(0, 4)}년 ${periodLabel(dates)}`;
   const a = dates[0], b = dates[dates.length - 1];
   const md = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`;
   const months = monthsOf(dates);

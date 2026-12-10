@@ -1,5 +1,7 @@
 "use client";
 
+import { todayKST } from "@/lib/dates";
+
 import { useState } from "react";
 import type { MeetingView } from "@/lib/types";
 import { hostUrl, loadHostKey, meetingUrl } from "@/lib/client";
@@ -10,7 +12,7 @@ import { loadKakaoShare } from "@/lib/kakao";
 export default function SharePanel({ view, onClose }: { view: MeetingView; onClose: () => void }) {
   const [msg, setMsg] = useState("");
   const url = meetingUrl(view.meeting.id);
-  const period = periodLabel(view.meeting.dates);
+  const period = periodLabel(view.meeting.dates, todayKST().slice(0, 4));
   const [hostKey, setHostKey] = useState<string | null>(null);
   const [hostMsg, setHostMsg] = useState("");
   useEffect(() => {

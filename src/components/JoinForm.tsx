@@ -1,5 +1,7 @@
 "use client";
 
+import { todayKST } from "@/lib/dates";
+
 import { useState } from "react";
 import type { MeetingView } from "@/lib/types";
 import { api, saveIdentity, type Identity } from "@/lib/client";
@@ -43,7 +45,7 @@ export default function JoinForm({ meetingId, view, onJoined }: {
   return (
     <section className="flex flex-col pt-8">
       {busy && <TopProgress />}
-      <p className="text-sm font-medium text-slate-500">{periodLabel(meeting.dates)} {purpose.label}에 초대받았어요</p>
+      <p className="text-sm font-medium text-slate-500">{periodLabel(meeting.dates, todayKST().slice(0, 4))} {purpose.label}에 초대받았어요</p>
       <h1 className="title mt-2 text-[34px]">{meeting.title}</h1>
       <div className="mt-5 flex items-center gap-3">
         {names.length > 0 ? (

@@ -51,7 +51,7 @@ export default function Home() {
   useEffect(() => {
     const t = todayKST();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMonths(upcomingMonths(t, 6));
+    setMonths(upcomingMonths(t, 24));
     setStart(`${t.slice(0, 7)}-01`);
     setEnd(monthDates(t.slice(0, 7)).at(-1)!);
     setMine(loadMyMeetings());
@@ -59,7 +59,7 @@ export default function Home() {
 
   const p = getPurpose(purpose);
   const month = start.slice(0, 7);
-  const period = start && end ? periodLabel(rangeDates(start, end)) : "";
+  const period = start && end ? periodLabel(rangeDates(start, end), todayKST().slice(0, 4)) : "";
   const autoTitle = period ? `${period.replace(/월~(\d+)월$/, "~$1월")} ${p.label}` : p.label;
 
   async function submit(e: React.FormEvent) {

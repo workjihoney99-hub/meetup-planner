@@ -1,5 +1,7 @@
 "use client";
 
+import { todayKST } from "@/lib/dates";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MeetingView } from "@/lib/types";
@@ -55,7 +57,7 @@ export default function MeetingApp({ id, justCreated, hostParam }: { id: string;
   useEffect(() => {
     if (!view) return;
     const host = !!loadHostKey(id);
-    if (me || host) rememberMeeting({ id, title: view.meeting.title, period: periodLabel(view.meeting.dates), host });
+    if (me || host) rememberMeeting({ id, title: view.meeting.title, period: periodLabel(view.meeting.dates, todayKST().slice(0, 4)), host });
   }, [view, me, id, hostVersion]);
 
   const refresh = useCallback(async () => {
@@ -133,7 +135,7 @@ export default function MeetingApp({ id, justCreated, hostParam }: { id: string;
       ) : (
         <>
           <header className="pt-6">
-            <p className="text-sm font-medium text-slate-500">{periodLabel(meeting.dates)} {purpose.label}</p>
+            <p className="text-sm font-medium text-slate-500">{periodLabel(meeting.dates, todayKST().slice(0, 4))} {purpose.label}</p>
             <h1 className="title mt-1 text-[30px]">{meeting.title}</h1>
             <div className="mt-4 flex items-center gap-3">
               <AvatarStack names={participants.map((p) => p.name)} size={30} max={6} />
