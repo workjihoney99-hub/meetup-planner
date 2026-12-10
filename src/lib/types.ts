@@ -1,5 +1,20 @@
 export type LocationSource = "gps" | "pin" | "search";
 
+/** 장소 정하는 방식: 출발지로 동네 추천 / 미리 정한 한 곳 / 후보 투표 */
+export type PlaceMode = "recommend" | "fixed" | "vote";
+
+/** 방장이 넣은 장소 (카카오 장소 검색 결과) */
+export interface CandidatePlace {
+  id: string;
+  name: string;
+  address: string;
+  category: string;
+  lat: number;
+  lng: number;
+  /** 카카오맵 장소 상세 링크 */
+  url: string;
+}
+
 export interface Meeting {
   id: string;
   title: string;
@@ -15,8 +30,11 @@ export interface Meeting {
   hostSecretHash: string | null;
   /** 방장이 확정한 날짜 */
   finalDate: string | null;
-  /** 방장이 확정한 지역 이름 (hotspots.ts의 name) */
+  /** 방장이 확정한 장소: recommend면 hotspots.ts의 name, vote면 후보 id */
   finalSpot: string | null;
+  placeMode: PlaceMode;
+  /** fixed면 1곳, vote면 2~5곳, recommend면 빈 배열 */
+  places: CandidatePlace[];
 }
 
 export type PublicMeeting = Omit<Meeting, "hostSecretHash">;
@@ -53,6 +71,8 @@ export interface PublicParticipant {
   name: string;
   hasPin: boolean;
   slots: SlotKey[];
+  /** 투표한 장소 후보 id */
+  votes: string[];
   location: {
     /** 다른 사람에게 보여주는 대략적 좌표 (약 1km 단위) */
     lat: number;
@@ -81,4 +101,6 @@ export interface MeetingView {
   hotspots: HotspotRecommendation[];
   /** 확정된 지역의 정보 (추천 3곳에 없어도 채워준다) */
   finalSpotInfo: HotspotRecommendation | null;
+  /** fixed면 정해둔 곳, vote면 방장이 확정한 후보 */
+  finalPlace: CandidatePlace | null;
 }

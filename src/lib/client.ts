@@ -1,6 +1,6 @@
 "use client";
 
-import type { MeetingView, SlotKey, LocationSource } from "./types";
+import type { CandidatePlace, MeetingView, PlaceMode, SlotKey, LocationSource } from "./types";
 
 export interface Identity {
   participantId: string;
@@ -99,6 +99,10 @@ export const api = {
     call(`/api/meetings/${id}/participants/${me.participantId}/availability`, {
       method: "PUT", body: JSON.stringify({ secret: me.secret, slots }),
     }),
+  saveVotes: (id: string, me: Identity, placeIds: string[]) =>
+    call(`/api/meetings/${id}/participants/${me.participantId}/votes`, { method: "PUT", body: JSON.stringify({ secret: me.secret, placeIds }) }),
+  updatePlaces: (id: string, hostKey: string, placeMode: PlaceMode, places: CandidatePlace[]) =>
+    call(`/api/meetings/${id}/places`, { method: "PUT", body: JSON.stringify({ hostKey, placeMode, places }) }),
   verifyHost: (id: string, hostKey: string) =>
     call(`/api/meetings/${id}/host`, { method: "POST", body: JSON.stringify({ hostKey }) }),
   setFinal: (id: string, hostKey: string, change: { date?: string | null; spot?: string | null }) =>

@@ -11,7 +11,9 @@ create table if not exists meetings (
   created_at    timestamptz not null default now(),
   host_secret_hash text,          -- 방장 확인용 (모임 만든 사람)
   final_date    date,             -- 방장이 확정한 날짜
-  final_spot    text              -- 방장이 확정한 지역 이름
+  final_spot    text,             -- 방장이 확정한 장소 (추천 지역 이름 또는 후보 id)
+  place_mode    text not null default 'recommend' check (place_mode in ('recommend', 'fixed', 'vote')),
+  places        jsonb not null default '[]'::jsonb   -- 정해둔 장소 / 투표 후보
 );
 
 create table if not exists participants (
@@ -47,6 +49,13 @@ create table if not exists locations (
 alter table meetings       enable row level security;
 alter table participants   enable row level security;
 alter table availabilities enable row level security;
+
+create table if not exists place_votes (
+  participant_id uuid not null references participants(id) on delete cascade,
+  place_id       text not null,
+  primary key (participant_id, place_id)
+);
+alter table place_votes enable row level security;
 alter table locations      enable row level security;
 
 -- 한 사람의 가능한 시간을 한 번에 교체 (트랜잭션)

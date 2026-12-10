@@ -9,6 +9,14 @@ import { PURPOSES, getPurpose } from "@/lib/purposes";
 import Icon from "@/components/Icon";
 import { AvatarStack } from "@/components/Avatars";
 import Sheet from "@/components/Sheet";
+import PlaceSearch from "@/components/PlaceSearch";
+import type { CandidatePlace, PlaceMode } from "@/lib/types";
+
+const PLACE_MODES: { id: PlaceMode; blank: string; title: string; desc: string }[] = [
+  { id: "recommend", blank: "추천받을래요", title: "추천받기", desc: "친구들 출발지를 모아서 모두가 오기 편한 동네를 찾아요" },
+  { id: "fixed", blank: "정해뒀어요", title: "이미 정했어요", desc: "가게나 역을 넣어두면 친구들은 날짜만 골라요" },
+  { id: "vote", blank: "투표할래요", title: "후보 중에 투표", desc: "2~5곳을 넣으면 친구들이 가고 싶은 곳에 투표해요" },
+];
 import { MeetingSkeleton } from "@/components/Skeleton";
 import MonthRangePicker from "@/components/RangePicker";
 import Link from "next/link";
@@ -45,7 +53,9 @@ export default function Home() {
   const [purpose, setPurpose] = useState(PURPOSES[0].id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [sheet, setSheet] = useState<"month" | "purpose" | null>(null);
+  const [sheet, setSheet] = useState<"month" | "purpose" | "place" | null>(null);
+  const [placeMode, setPlaceMode] = useState<PlaceMode>("recommend");
+  const [places, setPlaces] = useState<CandidatePlace[]>([]);
 
   // 이번 달은 방문할 때마다 브라우저에서 계산한다
   useEffect(() => {
@@ -66,13 +76,15 @@ export default function Home() {
     e.preventDefault();
     setError("");
     if (!start || !end) return;
+    if (placeMode === "fixed" && places.length !== 1) return setError("정해둔 장소를 검색해서 넣어주세요.");
+    if (placeMode === "vote" && places.length < 2) return setError("투표할 장소 후보를 2곳 이상 넣어주세요.");
     setBusy(true);
     window.scrollTo({ top: 0 });
     try {
       const res = await fetch("/api/meetings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: title.trim() || autoTitle, start, end, purpose }),
+        body: JSON.stringify({ title: title.trim() || autoTitle, start, end, purpose, placeMode, places: placeMode === "recommend" ? [] : places }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "모임을 만들지 못했어요.");
@@ -99,6 +111,27 @@ export default function Home() {
         <Sheet title="몇 월에 만날까요?" onClose={() => setSheet(null)}>
           <MonthRangePicker months={months} start={start.slice(0, 7)} end={end.slice(0, 7)}
             onDone={(a, b) => { setStart(`${a}-01`); setEnd(monthDates(b).at(-1)!); setSheet(null); }} />
+        </Sheet>
+      )}
+      {sheet === "place" && (
+        <Sheet title="장소는 어떻게 할까요?" onClose={() => setSheet(null)}>
+          <ul className="-mx-2 flex flex-col">
+            {PLACE_MODES.map((x) => {
+              const on = x.id === placeMode;
+              return (
+                <li key={x.id}>
+                  <button onClick={() => { setPlaceMode(x.id); setPlaces((prev) => (x.id === "fixed" ? prev.slice(0, 1) : prev)); setSheet(null); setError(""); }} aria-pressed={on}
+                    className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3.5 text-left transition hover:bg-slate-50 active:scale-[0.99] ${on ? "bg-indigo-50 hover:bg-indigo-50" : ""}`}>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-[17px] font-semibold ${on ? "text-indigo-700" : ""}`}>{x.title}</span>
+                      <span className="block text-[13px] text-slate-500">{x.desc}</span>
+                    </span>
+                    {on && <Icon name="check" size={22} stroke={2.4} className="shrink-0 text-indigo-600" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </Sheet>
       )}
       {sheet === "purpose" && (
@@ -164,8 +197,17 @@ export default function Home() {
           {" "}중에<br />
           <Blank label="모임 종류" text={p.label} onClick={() => setSheet("purpose")} />
           <span>{josa(p.label, "을를").slice(p.label.length)}</span><br />
-          잡아볼게요
+          잡아볼게요<br />
+          장소는{" "}
+          <Blank label="장소 정하기" text={PLACE_MODES.find((x) => x.id === placeMode)!.blank} onClick={() => setSheet("place")} />
         </p>
+
+        {placeMode !== "recommend" && (
+          <div className="mt-6">
+            <p className="label">{placeMode === "fixed" ? "만날 장소" : "장소 후보"}</p>
+            <PlaceSearch places={places} onChange={(n) => { setPlaces(n); setError(""); }} single={placeMode === "fixed"} />
+          </div>
+        )}
 
         <label htmlFor="title" className="label mt-8">모임 이름</label>
         <input id="title" className="input" maxLength={50} placeholder={autoTitle} value={title} onChange={(e) => setTitle(e.target.value)} />

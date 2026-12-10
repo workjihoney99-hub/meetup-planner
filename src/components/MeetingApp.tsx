@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MeetingView } from "@/lib/types";
 import { api, ApiError, clearIdentity, loadHostKey, loadIdentity, rememberMeeting, saveHostKey, type Identity } from "@/lib/client";
 import { periodLabel } from "@/lib/logic";
+import type { PlaceMode } from "@/lib/types";
+import VoteTab from "./VoteTab";
 import { getPurpose } from "@/lib/purposes";
 import JoinForm from "./JoinForm";
 import SharePanel from "./SharePanel";
@@ -17,12 +19,17 @@ import { AvatarStack } from "./Avatars";
 import Icon from "./Icon";
 import { MeetingSkeleton } from "./Skeleton";
 
-type Tab = "time" | "place" | "result";
-const TABS: { id: Tab; label: string; next: string }[] = [
-  { id: "time", label: "날짜", next: "출발지 정하러 가기" },
-  { id: "place", label: "출발지", next: "결과 보기" },
-  { id: "result", label: "결과", next: "" },
-];
+type Tab = "time" | "place" | "vote" | "result";
+const TAB_INFO: Record<Tab, { label: string; next: string }> = {
+  time: { label: "날짜", next: "" },
+  place: { label: "출발지", next: "출발지 정하러 가기" },
+  vote: { label: "장소 투표", next: "장소 투표하러 가기" },
+  result: { label: "결과", next: "결과 보기" },
+};
+/** 장소 방식에 따라 단계가 달라진다: 정해둔 곳이면 출발지 단계가 없다 */
+function tabsFor(mode: PlaceMode): Tab[] {
+  return mode === "fixed" ? ["time", "result"] : mode === "vote" ? ["time", "vote", "result"] : ["time", "place", "result"];
+}
 
 export default function MeetingApp({ id, justCreated, hostParam }: { id: string; justCreated: boolean; hostParam?: string }) {
   const [view, setView] = useState<MeetingView | null>(null);
@@ -105,10 +112,12 @@ export default function MeetingApp({ id, justCreated, hostParam }: { id: string;
   const { meeting, participants } = view;
   const purpose = getPurpose(meeting.purpose);
   const total = participants.length;
+  const TABS = tabsFor(meeting.placeMode ?? "recommend").map((id, i, all) => ({ id, label: TAB_INFO[id].label, next: all[i + 1] ? TAB_INFO[all[i + 1]].next : "" }));
   const counts: Record<Tab, string> = {
+    vote: `${participants.filter((p) => p.votes.length > 0).length}/${total}`,
     time: `${participants.filter((p) => p.slots.length > 0).length}/${total}`,
     place: `${participants.filter((p) => p.location).length}/${total}`,
-    result: meeting.finalDate && meeting.finalSpot ? "확정" : "",
+    result: meeting.finalDate && (meeting.placeMode === "fixed" || meeting.finalSpot) ? "확정" : "",
   };
   const stepIndex = TABS.findIndex((t) => t.id === tab);
   const go = (t: Tab) => { setTab(t); window.scrollTo({ top: 0, behavior: "smooth" }); };
@@ -149,7 +158,7 @@ export default function MeetingApp({ id, justCreated, hostParam }: { id: string;
           </header>
 
           <nav className="sticky top-0 z-20 -mx-4 mt-6 bg-paper/95 px-4 backdrop-blur" role="tablist" aria-label="단계">
-            <div className="grid grid-cols-3 border-b border-line">
+            <div className="grid border-b border-line" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
               {TABS.map((t) => {
                 const active = tab === t.id;
                 return (
@@ -166,6 +175,7 @@ export default function MeetingApp({ id, justCreated, hostParam }: { id: string;
 
           <div key={tab} className="anim-rise pt-6">
             {tab === "time" && <DateTab view={view} me={me} onSaved={refresh} />}
+            {tab === "vote" && <VoteTab view={view} me={me} onSaved={refresh} />}
             {tab === "place" && <PlaceTab view={view} me={me} onSaved={refresh} />}
             {tab === "result" && <ResultTab key={hostVersion} view={view} onShare={() => setShowShare(true)} onSaved={refresh} />}
           </div>

@@ -75,14 +75,15 @@ export function nearestStation(kakao: any, lat: number, lng: number): Promise<{ 
   });
 }
 
-export interface PlaceResult { name: string; address: string; lat: number; lng: number }
+export interface PlaceResult { id: string; name: string; address: string; category: string; lat: number; lng: number; url: string }
 export function searchPlaces(kakao: any, query: string): Promise<PlaceResult[]> {
   return new Promise((resolve) => {
     const places = new kakao.maps.services.Places();
     places.keywordSearch(query, (data: any[], status: string) => {
       if (status !== kakao.maps.services.Status.OK) return resolve([]);
       resolve(data.slice(0, 8).map((p) => ({
-        name: p.place_name, address: p.road_address_name || p.address_name, lat: Number(p.y), lng: Number(p.x),
+        id: String(p.id ?? ""), name: p.place_name, address: p.road_address_name || p.address_name,
+        category: String(p.category_name ?? "").split(" > ").pop() ?? "", lat: Number(p.y), lng: Number(p.x), url: p.place_url ?? "",
       })));
     });
   });

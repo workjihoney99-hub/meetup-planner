@@ -1,6 +1,8 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Availability, LocationSource, Meeting, Participant, ParticipantLocation, SlotKey } from "./types";
+import type { Availability, CandidatePlace, LocationSource, Meeting, Participant, ParticipantLocation, PlaceMode, SlotKey } from "./types";
+
+export interface Vote { participantId: string; placeId: string }
 
 export interface Store {
   createMeeting(m: Meeting): Promise<void>;
@@ -15,6 +17,9 @@ export interface Store {
   listLocations(meetingId: string): Promise<ParticipantLocation[]>;
   upsertLocation(loc: ParticipantLocation): Promise<void>;
   deleteLocation(participantId: string): Promise<void>;
+  updateMeetingPlaces(id: string, change: { placeMode: PlaceMode; places: CandidatePlace[]; finalSpot: string | null }): Promise<void>;
+  listVotes(meetingId: string): Promise<Vote[]>;
+  replaceVotes(participantId: string, placeIds: string[]): Promise<void>;
 }
 
 /* ───────────── 메모리 저장소: Supabase 키가 없을 때 개발용 ───────────── */
@@ -24,11 +29,13 @@ interface MemoryData {
   participants: Map<string, Participant>;
   availabilities: Map<string, Set<SlotKey>>;
   locations: Map<string, ParticipantLocation>;
+  votes: Map<string, Set<string>>;
 }
 
 const g = globalThis as unknown as { __meetupMemory?: MemoryData };
 function mem(): MemoryData {
-  g.__meetupMemory ??= { meetings: new Map(), participants: new Map(), availabilities: new Map(), locations: new Map() };
+  g.__meetupMemory ??= { meetings: new Map(), participants: new Map(), availabilities: new Map(), locations: new Map(), votes: new Map() };
+  g.__meetupMemory.votes ??= new Map();
   return g.__meetupMemory;
 }
 
@@ -66,6 +73,17 @@ export const memoryStore: Store = {
   },
   async upsertLocation(loc) { mem().locations.set(loc.participantId, { ...loc }); },
   async deleteLocation(participantId) { mem().locations.delete(participantId); },
+  async updateMeetingPlaces(id, change) {
+    const m = mem().meetings.get(id);
+    if (m) Object.assign(m, change);
+  },
+  async listVotes(meetingId) {
+    const ids = new Set((await this.listParticipants(meetingId)).map((p) => p.id));
+    const out: Vote[] = [];
+    for (const [pid, places] of mem().votes) if (ids.has(pid)) for (const placeId of places) out.push({ participantId: pid, placeId });
+    return out;
+  },
+  async replaceVotes(participantId, placeIds) { mem().votes.set(participantId, new Set(placeIds)); },
 };
 
 /* ───────────── Supabase 저장소 ───────────── */
@@ -93,6 +111,8 @@ const toMeeting = (r: Row): Meeting => ({
   hostSecretHash: (r.host_secret_hash as string | null) ?? null,
   finalDate: (r.final_date as string | null) ?? null,
   finalSpot: (r.final_spot as string | null) ?? null,
+  placeMode: ((r.place_mode as PlaceMode | null) ?? "recommend"),
+  places: ((r.places as CandidatePlace[] | null) ?? []),
 });
 const toParticipant = (r: Row): Participant => ({
   id: r.id as string, meetingId: r.meeting_id as string, name: r.name as string,
@@ -109,6 +129,8 @@ export function supabaseStore(db: SupabaseClient): Store {
       check(await db.from("meetings").insert({
         id: m.id, title: m.title, purpose: m.purpose, month: m.month, dates: m.dates, timezone: m.timezone, created_at: m.createdAt,
         host_secret_hash: m.hostSecretHash, final_date: m.finalDate, final_spot: m.finalSpot,
+        // 장소 기능 이전 DB(005 미실행)에서도 기본 방식은 만들 수 있게, 추천 방식이면 보내지 않는다
+        ...(m.placeMode !== "recommend" ? { place_mode: m.placeMode, places: m.places } : {}),
       }));
     },
     async getMeeting(id) {
@@ -156,6 +178,20 @@ export function supabaseStore(db: SupabaseClient): Store {
     },
     async deleteLocation(participantId) {
       check(await db.from("locations").delete().eq("participant_id", participantId));
+    },
+    async updateMeetingPlaces(id, change) {
+      check(await db.from("meetings").update({ place_mode: change.placeMode, places: change.places, final_spot: change.finalSpot }).eq("id", id));
+    },
+    async listVotes(meetingId) {
+      const rows = check(await db.from("place_votes").select("participant_id, place_id, participants!inner(meeting_id)")
+        .eq("participants.meeting_id", meetingId));
+      return (rows as Row[]).map((r) => ({ participantId: r.participant_id as string, placeId: r.place_id as string }));
+    },
+    async replaceVotes(participantId, placeIds) {
+      check(await db.from("place_votes").delete().eq("participant_id", participantId));
+      if (placeIds.length > 0) {
+        check(await db.from("place_votes").insert(placeIds.map((place_id) => ({ participant_id: participantId, place_id }))));
+      }
     },
   };
 }
